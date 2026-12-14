@@ -1,0 +1,137 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: Symbols;
+  src: url('/symbols.ttf') format('truetype');
+  font-display: block;
+}
+@layer base {
+  html {
+    font-family: 'Be Vietnam Pro', sans-serif;
+    @apply text-ink antialiased scroll-pt-20 lg:scroll-pt-24;
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+    outline-style: solid;
+  }
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+  dialog::backdrop {
+    background: rgb(27 27 32 / 50%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+    button,
+    a {
+      transition:
+        background-color 120ms ease-out,
+        opacity 120ms ease-out;
+    }
+  }
+}
+@layer components {
+  .icon {
+    font-family: Symbols;
+    line-height: 1 !important;
+    font-weight: 400;
+    letter-spacing: normal;
+    @apply inline-block size-[1em] shrink-0 overflow-hidden whitespace-nowrap align-middle;
+  }
+  .center {
+    @apply flex items-center justify-center;
+  }
+  .page {
+    @apply mx-auto max-w-6xl px-6 pt-8 lg:px-8 lg:pt-12 max-[359px]:px-3;
+  }
+  .card {
+    @apply flex flex-col gap-2 rounded-lg border border-line bg-panel p-4 lg:gap-4 lg:p-6;
+  }
+  .block-title {
+    @apply text-title text-primary lg:text-heading;
+  }
+  .row {
+    @apply flex items-center justify-between gap-2;
+  }
+  .round {
+    @apply center shrink-0 rounded-full;
+  }
+  .action {
+    @apply center rounded-full bg-primary px-6 py-3 text-label text-white hover:opacity-90 disabled:opacity-60;
+  }
+  .field {
+    @apply w-full rounded-md border border-line bg-panel px-4 py-2.5 text-number text-ink tabular-nums placeholder:text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
+  }
+  .selected {
+    @apply border-primary bg-primary text-white;
+  }
+  .rail {
+    scrollbar-width: none;
+    @apply overflow-x-auto;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .service-list {
+    scrollbar-width: thin;
+    scrollbar-color: #97a3c4 transparent;
+  }
+}
+@media (max-width: 384px) {
+  header > div > div > :is(button, a):not(.round) {
+    padding-inline: 5px;
+  }
+  .sticky-bar span:first-child {
+    font-size: 11px;
+  }
+  .sticky-bar {
+    padding-inline: 10px;
+  }
+  .sticky-bar button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 372px) {
+  .brand {
+    max-width: 85px;
+    white-space: normal;
+    line-height: 14px;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 350px) {
+  .brand {
+    font-size: 11px;
+  }
+  .sticky-bar span:first-child {
+    font-size: 10px;
+  }
+  .sticky-bar button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 390px) {
+  .quick-date {
+    padding-inline: 1px;
+  }
+  .quick-date small {
+    font-size: 10px;
+  }
+}
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 16px;
+  }
+  .ticket {
+    gap: clamp(8px, calc(5dvh - 28px), 16px);
+    padding: clamp(16px, calc(6dvh - 30px), 24px);
+  }
+}

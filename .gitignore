@@ -1,0 +1,55 @@
+# Cấu hình riêng và thông tin xác thực
+.env*
+!.env.example
+!.env.*.example
+*.env
+secrets/
+.secrets/
+*firebase-adminsdk*.json
+serviceAccount*.json
+service-account*.json
+firebase-credentials*.json
+client_secret*.json
+application_default_credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# IDE, tệp tạm và ảnh đính kèm
+.idea/
+.vscode/
+*.iml
+.codex-attachments/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.log
+*.log.*
+/logs/
+
+# Node, Vite và TypeScript
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.cache/
+*.tsbuildinfo
+*.local
+.npm/
+.npmrc
+
+# Playwright và báo cáo kiểm thử
+.check/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+coverage/
+
+# Hai bản HTML tham khảo, không dùng khi build React
+/trang_ch_t_l_ch_c_t_t_c.html
+/trang_ch_t_l_ch_mobile.html
