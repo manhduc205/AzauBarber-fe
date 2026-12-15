@@ -13,7 +13,7 @@ export async function request<T>(
   const response = await fetch(base + path, {
     method,
     cache: 'no-store',
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(body instanceof FormData ? 180000 : 15000),
     headers: {
       Accept: 'application/json',
       ...(body && !(body instanceof FormData) && { 'Content-Type': 'application/json' }),
@@ -28,6 +28,7 @@ export async function request<T>(
       401: token ? 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' : 'Số điện thoại hoặc mật khẩu không đúng.',
       403: 'Số điện thoại đã bị chặn đặt lịch. Vui lòng liên hệ cửa hàng.',
       409: 'Lịch vừa thay đổi. Vui lòng chọn lại khung giờ.',
+      413: 'Mỗi ảnh được phép tối đa 20 MB.',
       429: 'Đã đạt giới hạn yêu cầu. Vui lòng thử lại sau hoặc gọi cửa hàng.',
     }
     const detail = await response.json().catch(() => null)

@@ -30,3 +30,32 @@
   @apply px-4 py-2.5;
 }
 .admin button:disabled { opacity: .55; }
+
+.admin .album-editor {
+  @apply flex min-w-0 max-w-full flex-col gap-2 md:flex-row md:items-center md:gap-4;
+}
+.admin .album-editor label {
+  @apply w-full shrink-0 md:w-44 xl:w-52;
+}
+.admin .album-strip {
+  @apply flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain;
+  scrollbar-width: thin;
+}
+.admin .album-thumb {
+  @apply relative h-[88px] w-24 shrink-0 overflow-hidden rounded-md border border-line bg-panel md:h-24 md:w-28;
+}
+.admin .thumb-remove, .admin .thumb-star {
+  @apply absolute right-1 flex size-8 items-center justify-center rounded-full shadow-sm md:size-7;
+}
+.admin .thumb-remove {
+  @apply top-1 bg-primary text-xl leading-none text-white hover:bg-deep;
+}
+.admin .thumb-star {
+  @apply bottom-1 border border-line bg-white text-primary hover:bg-soft;
+}
+.admin .thumb-main {
+  @apply absolute bottom-1 left-1 flex items-center gap-1 rounded-sm bg-primary px-1.5 py-1 text-tiny font-bold text-white shadow-sm;
+}
+.admin .thumb-main svg {
+  @apply size-3;
+}

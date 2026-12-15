@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { forgetDevice } from './adminSession'
 import { useBooking } from './useBooking'
 import { Header, Hero } from './components/Header'
 import { Gallery, Footer } from './components/Gallery'
@@ -7,8 +8,8 @@ import { Account } from './components/Account'
 
 const Admin = lazy(() => import('./Admin'))
 
-export default function App() {
-  const [token, setToken] = useState('')
+export default function App({ signedIn }: { signedIn: boolean }) {
+  const [admin, setAdmin] = useState(signedIn)
   const [account, setAccount] = useState(/^\/admin\/?$/.test(location.pathname))
   const [notice, setNotice] = useState('')
 
@@ -22,7 +23,7 @@ export default function App() {
       return link
     })
     const receive = ({ data }: MessageEvent) => {
-      if (!token && data?.type === 'open-notice' && /^\d+$/.test(data.id)) {
+      if (!admin && data?.type === 'open-notice' && /^\d+$/.test(data.id)) {
         history.replaceState(null, '', '/admin/?notice=' + data.id)
         setAccount(true)
       }
@@ -32,13 +33,14 @@ export default function App() {
       links.forEach(link => link.remove())
       navigator.serviceWorker?.removeEventListener('message', receive)
     }
-  }, [token, account])
+  }, [admin, account])
 
-  if (token) return (
+  if (admin) return (
     <Suspense fallback={<p role="status" className="page">Đang tải trang quản lý…</p>}>
-      <Admin token={token} exit={message => {
+      <Admin exit={message => {
+        void forgetDevice()
         if (!message) history.replaceState(null, '', '/')
-        setToken('')
+        setAdmin(false)
         setNotice(message)
         setAccount(!!message)
       }} />
@@ -51,14 +53,14 @@ export default function App() {
       setAccount(false)
       setNotice('')
     }}
-    manage={value => {
+    manage={() => {
       history.replaceState(null, '', '/admin/' + (location.pathname.startsWith('/admin') ? location.search : ''))
-      setToken(value)
+      setAdmin(true)
     }} />
 }
 
 function Storefront({ account, open, close, manage, notice }: {
-  account: boolean; open(): void; close(): void; manage(token: string): void; notice: string
+  account: boolean; open(): void; close(): void; manage(): void; notice: string
 }) {
   const booking = useBooking()
   return (

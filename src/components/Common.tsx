@@ -57,6 +57,13 @@ export function Arrows({
   })
 }
 
+export function CustomerContact({ booking }: { booking: { customerName?: string; phone: string } }) {
+  const name = booking.customerName?.trim() || 'Khách'
+  return <p className="min-w-0 break-words text-label sm:text-subtitle">
+    {name} - <a className="whitespace-nowrap text-primary underline underline-offset-2" href={'tel:' + booking.phone}>{booking.phone}</a>
+  </p>
+}
+
 export function Modal({
   title,
   close,
@@ -91,10 +98,10 @@ export function Modal({
     >
       <div className="flex flex-col gap-4 p-6 text-body">
         <div className="row">
-          <h2 id="dialog-title" className="text-subheading">
+          <h2 id="dialog-title" className="min-w-0 break-words text-subheading">
             {title}
           </h2>
-          <button className="round size-9 hover:bg-surface" aria-label="Đóng cửa sổ" onClick={close} disabled={busy}>
+          <button className="round size-9 shrink-0 hover:bg-surface" aria-label="Đóng cửa sổ" onClick={close} disabled={busy}>
             <Icon name="close" className="text-2xl" />
           </button>
         </div>

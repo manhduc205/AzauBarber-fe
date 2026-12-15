@@ -6,6 +6,7 @@ import { phoneNumber, shopTime, startTimes, sum, serviceOptions, maxTotal, price
 
 export function useBooking() {
   const [now, setNow] = useState(shopTime)
+  const [customerName, setCustomerName] = useState('')
   const [phone, setPhone] = useState('')
   const [partySize, setPartySize] = useState(1)
   const [date, setDate] = useState('')
@@ -138,7 +139,7 @@ export function useBooking() {
     setBusy(true)
     setMessage('')
     try {
-      const body = { phone: number, partySize, date: day.iso, time, serviceIds: ids }
+      const body = { phone: number, customerName: customerName.trim() || undefined, partySize, date: day.iso, time, serviceIds: ids }
       const payload = JSON.stringify(body)
       if (attempt.current.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() }
       const result = await api.book(body, attempt.current.key)
@@ -156,7 +157,7 @@ export function useBooking() {
       } catch {
         // Phiếu vẫn đã được tạo nếu trình duyệt chặn lưu khóa hủy.
       }
-      setConfirmed({ ...result, partySize: result.partySize ?? partySize })
+      setConfirmed({ ...result, customerName: body.customerName, partySize: result.partySize ?? partySize })
       setShowReceipt(true)
       attempt.current.payload = ''
       setRequested('')
@@ -179,6 +180,8 @@ export function useBooking() {
 
   return {
     phone,
+    customerName,
+    setCustomerName,
     partySize,
     days,
     day,
@@ -230,7 +233,11 @@ export function useBooking() {
     closeReceipt() {
       setShowReceipt(false)
     },
-    startOver: edit,
+    startOver() {
+      edit()
+      setCustomerName('')
+      setPhone('')
+    },
   }
 }
 

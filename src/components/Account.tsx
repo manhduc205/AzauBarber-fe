@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
-import { api, errorText, isDemo, request } from '../api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, errorText, isDemo } from '../api'
 import { cancellationKey, displayDate, phoneNumber, shopTime, ticketPrice, type Booking } from '../booking'
+import { hasDevice, login } from '../adminSession'
 import { shop } from '../content'
 import { Modal } from './Common'
 
@@ -8,7 +9,7 @@ interface AccountProps {
   phone: string
   notice: string
   close(): void
-  manage(token: string): void
+  manage(): void
   refresh(): void
 }
 
@@ -19,6 +20,8 @@ export function Account({ phone, notice, close, manage, refresh }: AccountProps)
   const [busy, setBusy] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>()
   const [cancelId, setCancelId] = useState('')
+  const [remembered, setRemembered] = useState(false)
+  useEffect(() => { void hasDevice().then(setRemembered) }, [])
   const number = phoneNumber(input)
   const owner = number === '0378808430'
 
@@ -30,11 +33,10 @@ export function Account({ phone, notice, close, manage, refresh }: AccountProps)
     setCancelId('')
     try {
       if (owner) {
+        if (remembered) return location.assign('/admin/')
         if (isDemo) return setError('Hãy mở website kết nối với máy chủ để quản lý cửa hàng.')
-        const result = await request<{ accessToken: string }>('/admin/login', {
-          method: 'POST', body: { phone: number, password },
-        })
-        manage(result.accessToken)
+        await login(number, password)
+        manage()
       } else {
         setBookings(await api.lookup(number))
       }
@@ -77,13 +79,15 @@ export function Account({ phone, notice, close, manage, refresh }: AccountProps)
             setBookings(undefined)
           }} />
       </label>
-      {owner && <label className="text-label">Mật khẩu quản trị
+      {owner && !remembered && <label className="text-label">Mật khẩu quản trị
         <input required className="field mt-2" type="password" autoComplete="current-password"
           placeholder="Nhập mật khẩu chủ quán" value={password} disabled={busy}
           onChange={e => setPassword(e.target.value)} />
       </label>}
       {error && <p role="alert" className="text-error">{error}</p>}
-      <button className="action" disabled={busy}>{busy ? 'Đang xử lý…' : owner ? 'Vào trang quản lý' : 'Xem lịch hẹn'}</button>
+      {owner && !remembered && <p className="text-caption text-muted">Thiết bị này sẽ được ghi nhớ đến khi bạn đăng xuất. Chỉ dùng trên thiết bị cá nhân.</p>}
+      {(!owner || !remembered) && <button className="action" disabled={busy}>{busy ? 'Đang xử lý…' : owner ? 'Vào trang quản lý' : 'Xem lịch hẹn'}</button>}
+      {remembered && <a href="/admin/" className="text-center text-label text-primary underline">Vào trang quản lý</a>}
     </form>
     {bookings?.length === 0 && <p role="status">Không tìm thấy lịch hẹn cho số này.</p>}
     {bookings?.map(b => {

@@ -12,10 +12,13 @@ function subscribe(callback: () => void) {
   return () => desktop.removeEventListener('change', callback)
 }
 
-function Phone({ b, mobile = false }: { b: Selection; mobile?: boolean }) {
+function Customer({ b, mobile = false }: { b: Selection; mobile?: boolean }) {
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="text-caption text-muted">{mobile ? 'Số điện thoại giữ chỗ' : 'Khách hàng'}</span>
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <input aria-label="Tên khách hàng" type="text" autoComplete="name" maxLength={60}
+        placeholder="Tên của bạn (không bắt buộc)"
+        className="w-full rounded-sm border-b border-line bg-transparent px-2 py-1 text-body text-ink placeholder:text-caption placeholder:text-muted focus:border-primary"
+        value={b.customerName} onChange={event => b.setCustomerName(event.target.value)} />
       <input
         aria-label="Số điện thoại giữ chỗ"
         type="tel"
@@ -30,7 +33,7 @@ function Phone({ b, mobile = false }: { b: Selection; mobile?: boolean }) {
           if (e.key === 'Enter') b.submit()
         }}
       />
-    </label>
+    </div>
   )
 }
 
@@ -233,7 +236,7 @@ function Ticket({ b }: { b: Selection }) {
         </div>
         <div className="flex items-center gap-4">
           <img src={photo('customer')} className="size-12 rounded-full border border-line object-cover" alt="" />
-          <Phone b={b} />
+          <Customer b={b} />
         </div>
         <PartySize b={b} />
         <div className="flex items-start gap-4">
@@ -283,7 +286,7 @@ export function BookingSection({ b }: { b: Selection }) {
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-8 lg:gap-6">
           {!wide && (
             <div className="card gap-3">
-              <Phone b={b} mobile />
+              <Customer b={b} mobile />
               <PartySize b={b} />
             </div>
           )}
@@ -310,6 +313,7 @@ export function BookingSection({ b }: { b: Selection }) {
           <p className="text-title text-primary">
             {receipt.time} · {displayDate(receipt.date)}
           </p>
+          {receipt.customerName && <p className="break-words text-label">{receipt.customerName}</p>}
           <p>
             {receipt.partySize} người · {receipt.services.map((s) => s.name).join(', ')} · {ticketPrice(receipt)}
           </p>

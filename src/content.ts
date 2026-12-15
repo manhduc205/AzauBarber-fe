@@ -42,7 +42,7 @@ export const slides = [
   },
 ]
 
-export const styles = [
+export const styles: Style[] = [
   ['quiff', 'Quiff', 'Mái vuốt dựng cao ra trước, hai bên gọn.', 'Mái vuốt dựng nổi bật'],
   ['side-swept', 'Side swept', 'Mái dài vuốt lệch mềm mại, trẻ trung.', 'Mái dài vuốt lệch'],
   ['sport', 'Sport', 'Ngắn gọn, mát mẻ, hợp người năng động.', 'Ngắn gọn, mát mẻ'],
@@ -50,8 +50,9 @@ export const styles = [
   ['mohican', 'Mohican', 'Hai bên cắt sát, phần giữa dựng cá tính.', 'Cắt sát hai bên'],
   ['side-part', 'Side Part', 'Rẽ ngôi gọn gàng, lịch lãm đi làm.', 'Rẽ ngôi lịch lãm'],
   ['crop', 'Textured Crop', 'Cắt tỉa gọn gàng, giữ nếp cả ngày.'],
-]
+].map(([image, name, description, shortText]) => ({ image, name, description, shortText: shortText || description }))
 export const work = ['side-swept', 'side-part', 'quiff', 'mohican', 'layer']
+export const workExtras = new Map<string, string[]>()
 const pictures: Record<string, string> = {}
 export function photo(name: string) {
   const src = pictures[name] || name
@@ -60,11 +61,15 @@ export function photo(name: string) {
 }
 export let reminder = 'Bạn nên đến barber trước 5 phút theo lịch hẹn.'
 
-export type Style = { image: string; name: string; description: string; shortText: string }
+export type Style = { image: string; extraImages?: string[]; name: string; description: string; shortText: string }
+export function stylePhotos(style: Style) {
+  return [style.image, ...(style.extraImages ?? [])]
+}
+
 export type Settings = Omit<typeof shop, 'hours'> & {
   open: string; close: string; reminder: string
   logo: string; shopImage: string; customerImage: string
-  slides: typeof slides; styles: Style[]; work: string[]
+  slides: typeof slides; styles: Style[]; work: string[]; workExtras?: Record<string, string[]>
 }
 
 // Nạp trước lần render đầu, giữ dữ liệu mẫu khi chạy demo.
@@ -77,7 +82,9 @@ export async function loadShop() {
   reminder = data.reminder
   const format = (s: string) => s.replaceAll('{interval}', String(data.interval))
   slides.splice(0, slides.length, ...data.slides.map(s => ({ ...s, tag: format(s.tag), text: format(s.text) })))
-  styles.splice(0, styles.length, ...data.styles.map(s => [s.image, s.name, s.description, s.shortText]))
+  styles.splice(0, styles.length, ...data.styles)
   work.splice(0, work.length, ...data.work)
+  workExtras.clear()
+  for (const [cover, extras] of Object.entries(data.workExtras ?? {})) workExtras.set(cover, extras)
   document.title = data.name + ' · Đặt lịch cắt tóc'
 }

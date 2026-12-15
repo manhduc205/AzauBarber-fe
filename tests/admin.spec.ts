@@ -5,15 +5,26 @@ test('Quản trị cập nhật giờ, trang khách dùng cấu hình đã lưu'
     open: '08:00', close: '20:00', interval: 20, capacity: 3,
     work: [], slides: [], styles: [], name: 'Anh Zậu Barber', reminder: 'Đến trước 5 phút',
   }
+  let expired = false
+  let restores = 0
   const service = { id: 'cut', description: 'Cắt tóc', name: 'Cắt', price: 100000 }
   await page.route('**/api/v1/**', async route => {
     const req = route.request()
     const path = new URL(req.url()).pathname.replace('/api/v1', '')
     if (path === '/admin/login') {
-      expect(req.postDataJSON()).toEqual({ phone: '0378808430', password: 'test-pass' })
-      return route.fulfill({ json: { accessToken: 'test-admin' } })
+      expect(req.postDataJSON()).toEqual({ phone: '0378808430', password: 'test-pass', publicKey: expect.any(String) })
+      return route.fulfill({ json: { accessToken: 'test-admin', rememberedId: 'device' } })
     }
-    if (path.startsWith('/admin/')) expect(req.headers().authorization).toBe('Bearer test-admin')
+    if (path === '/admin/session/challenge') return route.fulfill({ json: { challenge: 'challenge' } })
+    if (path === '/admin/session/restore') {
+      restores++
+      expired = false
+      expect(req.postDataJSON()).toEqual({ id: 'device', challenge: 'challenge', signature: expect.any(String) })
+      return route.fulfill({ json: { accessToken: 'test-admin-' + restores } })
+    }
+    if (expired) return route.fulfill({ status: 401 })
+    if (path.startsWith('/admin/')) expect(req.headers().authorization).toBe(restores ? 'Bearer test-admin-' + restores : 'Bearer test-admin')
+    if (path === '/auth/logout') return route.fulfill({ status: 204 })
     if (path === '/admin/push-config') return route.fulfill({ status: 204 })
     if (path === '/admin/notifications') return route.fulfill({ json: { unreadCount: 0, items: [], hasMore: false } })
     if (path === '/admin/statistics') {
@@ -26,7 +37,13 @@ test('Quản trị cập nhật giờ, trang khách dùng cấu hình đã lưu'
         series: labels.map((label, i) => i === 0 ? { label, ...counts, completedGuests: 3, cancelledGuests: 3 } :
           { label, guests: 0, bookings: 0, completedGuests: 0, cancelledGuests: 0 }) } })
     }
-    if (path === '/admin/bookings') return route.fulfill({ json: [] })
+    if (path === '/admin/bookings') {
+      const row = { time: '09:00', endTime: '09:20', partySize: 1, services: [service], total: 100000, status: 'CONFIRMED', date: '2025-01-01' }
+      return route.fulfill({ json: [
+        { ...row, id: 'a', phone: '0900000001', customerName: 'Minh Anh' },
+        { ...row, id: 'b', phone: '0900000002' },
+      ] })
+    }
     if (path === '/admin/shop') {
       if (req.method() === 'PUT') settings = req.postDataJSON().settings
       return route.fulfill({ json: { revision: 1, settings } })
@@ -49,6 +66,18 @@ test('Quản trị cập nhật giờ, trang khách dùng cấu hình đã lưu'
   await page.getByLabel('Mật khẩu quản trị').fill('test-pass')
   await button('Vào trang quản lý').click()
   await expect(page).toHaveURL(url + '/admin/')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Lịch hẹn', exact: true })).toBeVisible()
+  for (const [name, phone] of [['Minh Anh', '0900000001'], ['Khách', '0900000002']]) {
+    const row = page.getByRole('article').filter({ hasText: name + ' - ' + phone })
+    const link = row.getByRole('link', { name: phone })
+    await expect(link).toHaveAttribute('href', 'tel:' + phone)
+    await link.click({ trial: true })
+  }
+  await page.getByLabel('Tìm khách').fill('0900')
+  await button('Về lịch hẹn hôm nay').click()
+  await expect(page.getByLabel('Tìm khách')).toHaveValue('')
+  expired = true
   await button('Thống kê').click()
   const period = page.getByLabel('Kỳ thống kê')
   await expect(period).toHaveValue('WEEK')
@@ -76,12 +105,21 @@ test('Quản trị cập nhật giờ, trang khách dùng cấu hình đã lưu'
   await page.getByLabel(/Khoảng cách/).fill('30')
   await button('Lưu thay đổi').click()
   await expect(page.getByText('Đã lưu thay đổi')).toBeVisible()
+  expect(restores).toBe(2)
   expect(settings.interval).toBe(30)
+  await button('Về lịch hẹn hôm nay').click()
+  await expect(page.getByLabel('Tìm khách')).toBeVisible()
   await page.goto(url)
   const times = page.locator('#schedule .rail button')
   await expect(times).toHaveCount(24)
   await expect(times.nth(1)).toHaveText('08h30')
   await expect(times.last()).toHaveText('19h30')
+  await button('Tra cứu').click()
+  await page.getByRole('link', { name: 'Vào trang quản lý' }).click()
+  await button('Đăng xuất').click()
+  await expect(page).toHaveURL(url + '/')
+  await page.goto(url + '/admin/')
+  await expect(page.getByLabel('Số điện thoại tra cứu')).toBeVisible()
 })
 
 test('Chuông, đọc thông báo và mở đúng lịch sau khi đăng nhập', async ({ page }) => {
@@ -113,7 +151,8 @@ test('Chuông, đọc thông báo và mở đúng lịch sau khi đăng nhập',
   await page.getByLabel('Mật khẩu quản trị').fill('test')
   await page.getByRole('button',{name:'Vào trang quản lý'}).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('0900000001')
+  await expect(dialog).toContainText('Khách - 0900000001')
+  await expect(dialog.getByRole('link', { name: '0900000001' })).toHaveAttribute('href', 'tel:0900000001')
   await expect.poll(() => items[0].read).toBeTruthy()
   await page.getByText('Về danh sách thông báo').click()
   await expect(dialog).toContainText('2 chưa đọc')
@@ -142,4 +181,66 @@ test('Chuông, đọc thông báo và mở đúng lịch sau khi đăng nhập',
   })
   await expect(dialog).toContainText('0900000001')
   await expect(page).toHaveURL(/notice=20$/)
+})
+
+test('Kiểu tóc cũ thêm nhiều ảnh, đổi ảnh đại diện và xem album', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const root = 'http://127.0.0.1:5492'
+  let settings = {
+    open: '08:00', close: '20:00', interval: 20, capacity: 3, slides: [], work: ['/images/sport.webp', '/images/quiff.webp'],
+    styles: [{ name: 'Side Part', image: '/images/side-part.webp', description: 'Tóc rẽ ngôi', shortText: 'Rẽ ngôi' }],
+  }
+  const uploads = ['/images/layer.webp', '/images/sport.webp', '/images/mohican.webp']
+  await page.routeWebSocket('**/api/v1/slots/live', () => {})
+  await page.route('**/api/v1/**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname.slice('/api/v1'.length)
+    if (path === '/shop') return route.fulfill({ json: settings })
+    if (path === '/admin/login') return route.fulfill({ json: { accessToken: 'test' } })
+    if (path === '/admin/shop') {
+      if (req.method() === 'PUT') settings = req.postDataJSON().settings
+      return route.fulfill({ json: { settings, revision: 1 } })
+    }
+    if (path === '/admin/images') return route.fulfill({ json: { url: uploads.shift() } })
+    if (path === '/admin/push-config') return route.fulfill({ status: 204 })
+    if (path === '/admin/notifications') return route.fulfill({ json: { items: [], unreadCount: 0 } })
+    return route.fulfill({ json: [] })
+  })
+  await page.goto(root + '/admin/')
+  await page.getByLabel('Số điện thoại tra cứu').fill('0378808430')
+  await page.getByLabel('Mật khẩu quản trị').fill('test')
+  await page.getByText('Vào trang quản lý').click()
+  await page.getByLabel('Danh mục quản lý').click()
+  await page.getByRole('button', { name: 'Kiểu tóc', exact: true }).click()
+  await page.getByLabel('Thêm ảnh kiểu tóc').setInputFiles(['a.png', 'b.png'].map(name =>
+    ({ name, mimeType: 'image/png', buffer: Buffer.from('mock') })))
+  await page.getByLabel('Chọn ảnh 3 làm đại diện').click()
+  await page.getByText('Lưu thay đổi').click()
+  await expect(page.getByText('Đã lưu thay đổi')).toBeVisible()
+  expect(settings.styles[0]).toMatchObject({ image: '/images/sport.webp', extraImages: ['/images/side-part.webp', '/images/layer.webp'] })
+  await page.getByLabel('Danh mục quản lý').click()
+  await page.getByRole('button', { name: 'Dấu ấn Barber', exact: true }).click()
+  await page.getByLabel('Thêm ảnh vào bộ 2').setInputFiles({ name: 'c.png', mimeType: 'image/png', buffer: Buffer.from('mock') })
+  await page.getByLabel('Chọn ảnh 2 làm đại diện').click()
+  await page.getByText('Lưu thay đổi').click()
+  await expect(page.getByText('Đã lưu thay đổi')).toBeVisible()
+  expect(settings).toMatchObject({
+    work: ['/images/sport.webp', '/images/mohican.webp'], workExtras: { '/images/mohican.webp': ['/images/quiff.webp'] },
+  })
+  await page.goto(root)
+  await expect(page.getByAltText('Kiểu tóc Side Part')).toHaveAttribute('src', '/images/sport.webp')
+  await page.getByLabel('Xem ảnh Side Part').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('p, h2')).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog).toContainText('2 / 3')
+  await page.keyboard.press('ArrowLeft')
+  await expect(dialog).toContainText('1 / 3')
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Xem ảnh Dấu ấn Barber 2').click()
+  await expect(dialog).toContainText('2 / 3')
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog).toContainText('3 / 3')
+  await dialog.getByLabel('Đóng ảnh').click()
+  await expect(dialog).not.toBeVisible()
 })

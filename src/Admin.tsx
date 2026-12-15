@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiError, request } from './api'
+import { ApiError } from './api'
+import { adminRequest } from './adminSession'
 import { displayDate, money, shopTime, ticketPrice, maxTotal, priceText, type Booking, type Service } from './booking'
-import { Modal } from './components/Common'
+import { CustomerContact, Modal } from './components/Common'
 import { photo, shop, loadShop } from './content'
 import ShopEditor from './components/ShopEditor'
 import AuditPanel from './components/AuditPanel'
@@ -40,13 +41,24 @@ const labels = { CONFIRMED: 'Đã đặt', COMPLETED: 'Hoàn thành', CANCELLED:
 export type AdminApi = <T>(path: string, method?: string, body?: object) => Promise<T>
 type Exit = (message: string) => void
 
-export default function Admin({ token, exit }: { token: string; exit: Exit }) {
+export default function Admin({ exit }: { exit: Exit }) {
   const [tab, setTab] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [refresh, setRefresh] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [calendarKey, setCalendarKey] = useState(0)
+
+  function resetCalendar() {
+    if (!leaveEditor()) return
+    setMenu(false)
+    setError('')
+    setTab(0)
+    setCalendarKey(key => key + 1)
+    history.replaceState(null, '', '/admin/')
+    window.scrollTo(0, 0)
+  }
 
   function leaveEditor() {
     if (dirty && !confirm('Bỏ các thay đổi chưa lưu?')) return false
@@ -61,7 +73,7 @@ export default function Admin({ token, exit }: { token: string; exit: Exit }) {
 
   const call: AdminApi = async <T,>(path: string, method = 'GET', body?: object) => {
     try {
-      return await request<T>('/admin' + path, { method, body, token })
+      return await adminRequest<T>('/admin' + path, method, body)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) exit('Phiên quản trị đã hết hạn. Vui lòng nhập lại mật khẩu.')
       throw e
@@ -93,12 +105,13 @@ export default function Admin({ token, exit }: { token: string; exit: Exit }) {
     <div className="admin min-h-screen text-body lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="admin-sidebar lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
         <div className="row">
-          <a href="/" target="_blank" rel="noopener" className="flex min-w-0 items-center gap-3">
+          <button type="button" onClick={resetCalendar} disabled={busy} aria-label="Về lịch hẹn hôm nay"
+            className="flex min-w-0 items-center gap-3 text-left">
             <img src={photo('logo')} className="size-11 shrink-0 rounded-full border border-white/40 object-cover" alt="" />
             <span className="min-w-0"><strong className="block text-balance text-label leading-5">{shop.name}</strong>
               <span className="text-caption text-blue-200">Quản lý cửa hàng</span>
             </span>
-          </a>
+          </button>
           <button className="rounded-md bg-white/10 p-3 lg:hidden" aria-label="Danh mục quản lý"
             aria-expanded={menu} onClick={() => setMenu(!menu)}><TabIcon index={11} /></button>
         </div>
@@ -114,9 +127,13 @@ export default function Admin({ token, exit }: { token: string; exit: Exit }) {
           <button className="admin-link lg:mt-auto" disabled={busy} onClick={() => {
             if (!leaveEditor()) return
             void run(async () => {
-              await request(await logoutPath(), { method: 'POST', token })
-              await loadShop().catch(() => {})
+              try {
+                await adminRequest(await logoutPath(), 'POST')
+              } catch (error) {
+                if (!(error instanceof ApiError && error.status === 401)) throw error
+              }
               exit('')
+              void loadShop().catch(() => {})
             })
           }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d={paths[9]} /></svg>Đăng xuất</button>
         </nav>
@@ -135,7 +152,7 @@ export default function Admin({ token, exit }: { token: string; exit: Exit }) {
           </div>
         </div>
         {notice}
-        {tab < 2 ? <Calendar {...props} stats={tab === 1} /> :
+        {tab < 2 ? <Calendar key={calendarKey} {...props} stats={tab === 1} /> :
           tab === 2 ? <Services {...props} /> :
           tab === 9 ? <AuditPanel {...props} /> :
           tab === 8 ? <Password {...props} exit={exit} /> :
@@ -223,7 +240,9 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
     })
   }
 
-  const visible = rows.filter(r => r.phone.includes(filter.replace(/\s/g, '')) && (!status || r.status === status))
+  const query = filter.trim().toLocaleLowerCase('vi')
+  const visible = rows.filter(r => (!status || r.status === status) &&
+    (r.phone.includes(query.replace(/\s/g, '')) || r.customerName?.toLocaleLowerCase('vi').includes(query)))
   const metrics = summary && [
     ['Tổng đơn', summary.bookings], ['Khách đặt lịch', summary.customers], ['Người chưa hủy', summary.guests],
     ['Đơn đang đặt', summary.confirmed], ['Đơn hoàn thành', summary.completed], ['Đơn đã hủy', summary.cancelled],
@@ -243,7 +262,7 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
           <option value="WEEK">Tuần {weekRange(date)}</option>
           <option value="MONTH">Tháng {date.slice(5, 7)}/{date.slice(0, 4)}</option>
           <option value="YEAR">Năm {date.slice(0, 4)}</option>
-        </select></label> : <label className="w-full sm:w-64">Tìm khách<input type="search" className="field" placeholder="Số điện thoại" value={filter}
+        </select></label> : <label className="w-full sm:w-64">Tìm khách<input type="search" className="field" placeholder="Tên hoặc số điện thoại" value={filter}
           onChange={e => setFilter(e.target.value)} /></label>}
       </div>
       {!stats && <div className="rail grid grid-cols-[repeat(7,minmax(80px,1fr))] gap-2">
@@ -289,17 +308,17 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
       {!busy && !notice && !visible.length && <div className="grid justify-items-center gap-2 py-12 text-center">
         <span className="center mb-2 size-12 rounded-full bg-panel text-primary"><TabIcon index={0} /></span>
         <h2 className="text-subtitle">{filter || status ? 'Không có lịch phù hợp' : 'Chưa có lịch hẹn'}</h2>
-        <p className="text-muted">{filter || status ? 'Thử đổi bộ lọc hoặc số điện thoại.' : 'Lịch hẹn ngày ' + displayDate(date) + ' sẽ hiển thị tại đây.'}</p>
+        <p className="text-muted">{filter || status ? 'Thử đổi bộ lọc, tên hoặc số điện thoại.' : 'Lịch hẹn ngày ' + displayDate(date) + ' sẽ hiển thị tại đây.'}</p>
       </div>}
       {visible.map(b => (
         <article key={b.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-line py-5 last:border-0 last:pb-0">
-          <div className="flex gap-4">
+          <div className="flex min-w-0 gap-4">
             <div className="grid h-fit min-w-16 justify-items-center rounded-md bg-panel px-2 py-3">
               <strong className="text-subtitle text-primary">{b.time}</strong><span className="text-caption text-muted">{b.endTime}</span>
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <a className="text-subtitle hover:underline" href={'tel:' + b.phone}>{b.phone}</a>
+                <CustomerContact booking={b} />
                 <span className={'rounded-full px-2.5 py-1 text-caption ' + (b.status === 'COMPLETED' ? 'bg-green-50 text-success' :
                   b.status === 'CANCELLED' ? 'bg-red-50 text-error' : 'bg-blue-50 text-primary')}>{labels[b.status]}</span>
               </div>
@@ -316,7 +335,8 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
       ))}
     </section>}
     {selected && <Modal title="Hoàn thành lịch hẹn" close={() => select(undefined)} busy={busy}>
-      <p>{selected.time} · {selected.phone} · {ticketPrice(selected)}</p>
+      <CustomerContact booking={selected} />
+      <p>{selected.time} · {ticketPrice(selected)}</p>
       <form className="grid gap-4" onSubmit={e => {
         e.preventDefault()
         update(selected, 'COMPLETED', Number(new FormData(e.currentTarget).get('amount')))

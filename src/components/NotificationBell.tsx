@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AdminApi } from '../Admin'
 import { displayDate, ticketPrice, type Booking } from '../booking'
 import { adminWorker, deviceId, disableDevice, supportsPush, syncDevice, type PushConfig } from '../adminPush'
-import { Modal } from './Common'
+import { CustomerContact, Modal } from './Common'
 
 type Item = { id: number; title: string; content: string; createdAt: string; read: boolean }
 type Inbox = { items: Item[]; unreadCount: number; hasMore: boolean }
@@ -156,7 +156,7 @@ export default function NotificationBell({ call }: { call: AdminApi }) {
         <div className="space-y-2 rounded-xl bg-panel p-4">
           <p className="text-caption text-primary">{status[detail.status]}</p>
           <p className="text-title">{detail.time} – {detail.endTime} · {displayDate(detail.date)}</p>
-          <a href={'tel:' + detail.phone} className="block text-primary underline">{detail.phone}</a>
+          <CustomerContact booking={detail} />
           <p>{detail.services.map(s => s.name).join(', ')}</p>
           <p className="text-label">{detail.partySize} người · {ticketPrice(detail)}</p>
         </div>

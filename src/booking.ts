@@ -13,6 +13,7 @@ export interface Slot {
 }
 
 export interface BookingRequest {
+  customerName?: string
   phone: string
   partySize: number
   date: string
@@ -21,6 +22,7 @@ export interface BookingRequest {
 }
 
 export interface Booking {
+  customerName?: string
   id: string
   partySize: number
   date: string

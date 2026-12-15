@@ -80,6 +80,7 @@ test('API Spring Boot giả lập, lỗi 409, tra cứu không cần OTP', async
       expect(key).toBeTruthy()
       expect(req.postDataJSON()).toEqual({
         phone: '0912345678',
+        customerName: 'Minh Anh',
         partySize: 2,
         serviceIds: ['27'],
         date: booking.date,
@@ -108,6 +109,7 @@ test('API Spring Boot giả lập, lỗi 409, tra cứu không cần OTP', async
   const refreshed = page.waitForRequest(req => new URL(req.url()).searchParams.get('partySize') === '2')
   await button('Tăng số người').click()
   await refreshed
+  await page.getByLabel('Tên khách hàng').fill(' Minh Anh ')
   await expect(button('14h00')).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('Số điện thoại giữ chỗ').fill('0912345678')
   await button('CHỐT GIỜ CẮT').click()
@@ -116,6 +118,7 @@ test('API Spring Boot giả lập, lỗi 409, tra cứu không cần OTP', async
   await button('CHỐT GIỜ CẮT').click()
   await expect(page.getByRole('dialog')).toContainText('Đã giữ chỗ thành công')
   await expect(page.getByRole('dialog')).toContainText('2 người')
+  await expect(page.getByRole('dialog')).toContainText('Minh Anh')
   await button('Đóng').click()
   await button('Tra cứu').click()
   await button('Xem lịch hẹn').click()

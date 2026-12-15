@@ -1,9 +1,24 @@
-import { useRef } from 'react'
-import { photo, shop, styles, work } from '../content'
+import { useRef, useState } from 'react'
+import { photo, shop, styles, stylePhotos, work, workExtras } from '../content'
 import { Arrows, Icon } from './Common'
 import { SocialLinks } from './SocialLinks'
+import { PhotoViewer, type Album } from './PhotoViewer'
 
 export function Gallery({ portfolio = false }: { portfolio?: boolean }) {
+  const [album, setAlbum] = useState<Album>()
+  function openStyle(i: number) {
+    const style = styles[i]
+    const photos = stylePhotos(style)
+    // Với mẫu chỉ có một ảnh, người xem có thể lướt tiếp qua các ảnh bìa.
+    setAlbum(photos.length > 1
+      ? { photos, start: 0, label: style.name }
+      : { photos: styles.map(item => item.image), start: i, label: 'Kiểu tóc' })
+  }
+
+  function openWork(cover: string) {
+    const photos = work.flatMap(image => [image, ...(workExtras.get(image) ?? [])])
+    setAlbum({ photos, start: photos.indexOf(cover), label: 'Dấu ấn Barber' })
+  }
   const rail = useRef<HTMLDivElement>(null)
   function move(step: number) {
     const el = rail.current!
@@ -29,8 +44,8 @@ export function Gallery({ portfolio = false }: { portfolio?: boolean }) {
         >
           {portfolio
             ? work.map((image, i) => (
-                <div
-                  key={image + i}
+                <button type="button" aria-label={'Xem ảnh Dấu ấn Barber ' + (i + 1)}
+                  onClick={() => openWork(image)} key={image + i}
                   className="w-64 shrink-0 snap-start overflow-hidden rounded-lg border border-line lg:w-[23.7%]"
                 >
                   <img
@@ -39,30 +54,34 @@ export function Gallery({ portfolio = false }: { portfolio?: boolean }) {
                     className="h-64 w-full object-cover lg:h-72"
                     src={photo(image)}
                   />
-                </div>
+                </button>
               ))
-            : styles.map(([image, name, description, short], i) => (
-                <article
-                  key={image + i}
-                  className="w-36 shrink-0 snap-start overflow-hidden rounded-lg border border-line lg:w-[15.4%]"
-                >
-                  <img
-                    src={photo(image)}
-                    alt={'Kiểu tóc ' + name}
-                    className="h-32 w-full object-cover lg:h-40"
-                    loading="lazy"
-                  />
-                  <div className="p-1 lg:p-2">
-                    <h3 className="text-label lg:text-subtitle">{name}</h3>
+            : styles.map((style, i) => (
+                <article key={style.image + i}
+                  className="relative w-36 shrink-0 snap-start overflow-hidden rounded-lg border border-line lg:w-[15.4%]">
+                  <div className="relative">
+                    <img src={photo(style.image)} alt={'Kiểu tóc ' + style.name}
+                      className="h-32 w-full object-cover lg:h-40" loading="lazy" />
+                    {!!style.extraImages?.length && <span
+                      className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2 py-0.5 text-tiny text-white">
+                      {style.extraImages.length + 1} ảnh
+                    </span>}
+                  </div>
+                  <div className="break-words p-1 lg:p-2">
+                    <h3 className="text-label lg:text-subtitle">
+                      <button type="button" onClick={() => openStyle(i)} aria-label={'Xem ảnh ' + style.name}
+                        className="text-left after:absolute after:inset-0 hover:text-primary">{style.name}</button>
+                    </h3>
                     <p className="text-tiny text-muted lg:mt-1 lg:text-caption">
-                      <span className="lg:hidden">{short || description}</span>
-                      <span className="hidden lg:block">{description}</span>
+                      <span className="lg:hidden">{style.shortText || style.description}</span>
+                      <span className="hidden lg:block">{style.description}</span>
                     </p>
                   </div>
                 </article>
               ))}
         </div>
       </div>
+      {album && <PhotoViewer album={album} close={() => setAlbum(undefined)} />}
     </section>
   )
 }
