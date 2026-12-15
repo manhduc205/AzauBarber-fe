@@ -6,6 +6,7 @@ import { CustomerContact, Modal } from './components/Common'
 import { photo, shop, loadShop } from './content'
 import ShopEditor from './components/ShopEditor'
 import AuditPanel from './components/AuditPanel'
+import CustomerRanking from './components/CustomerRanking'
 import StatisticsChart, { type Point } from './components/StatisticsChart'
 import { useSlotUpdates } from './useSlotUpdates'
 import NotificationBell from './components/NotificationBell'
@@ -210,6 +211,8 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
   const [date, setDate] = useState(shopTime().slice(0, 10))
   const [period, setPeriod] = useState('WEEK')
   const [summary, setSummary] = useState<Stats>()
+  const [showCustomers, setShowCustomers] = useState(false)
+  const ranking = stats && showCustomers
   const [rows, setRows] = useState<Appointment[]>([])
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState('')
@@ -237,13 +240,14 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
   }, [])
 
   useEffect(() => {
+    if (ranking) return
     setRows([])
     setSummary(undefined)
     void run(async () => {
       if (stats) setSummary(await call('/statistics?date=' + date + '&period=' + period))
       else setRows(await call('/bookings?date=' + date))
     })
-  }, [date, period, stats, refresh, revision])
+  }, [date, period, stats, ranking, refresh, revision])
 
   function update(b: Appointment, state: 'COMPLETED' | 'CANCELLED', amount?: number) {
     if (state === 'CANCELLED' && !confirm('Hủy lịch ' + b.time + ' của ' + b.phone + '?')) return
@@ -277,7 +281,19 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
     day.setUTCDate(day.getUTCDate() + i)
     return { iso: day.toISOString().slice(0, 10), label: !i ? 'Hôm nay' : day.getUTCDay() ? 'Thứ ' + (day.getUTCDay() + 1) : 'CN' }
   })
+  const views = stats && <div role="group" aria-label="Chế độ thống kê" className="flex gap-1 self-start rounded-full border border-line bg-white p-1">
+    {['Tổng quan', 'Khách quen'].map((label, i) => <button key={label} disabled={busy}
+      aria-pressed={showCustomers === (i === 1)} onClick={() => setShowCustomers(i === 1)}
+      className={'rounded-full px-4 py-2 text-label ' + (showCustomers === (i === 1) ? 'bg-primary text-white' : 'text-muted hover:bg-panel')}>
+      {label}
+    </button>)}
+  </div>
+  if (ranking) return <>
+    {views}
+    <CustomerRanking call={call} run={run} busy={busy} refresh={refresh + revision} notice={notice} />
+  </>
   return <>
+    {views}
     <section className="box space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label>{stats ? 'Chọn ngày trong kỳ' : 'Ngày hẹn'}<input className="field" type="date" disabled={busy} value={date}
@@ -337,7 +353,7 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
       {visible.map(b => (
         <article key={b.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-line py-5 last:border-0 last:pb-0">
           <div className="flex min-w-0 gap-4">
-            <div className={'grid h-fit min-w-16 justify-items-center rounded-md px-2 py-3 ' +
+            <div className={'grid h-fit min-w-16 shrink-0 justify-items-center whitespace-nowrap rounded-md px-2 py-3 ' +
               (b === next ? 'bg-primary text-white' : 'bg-panel text-primary')}>
               {b === next && <span className="text-caption">{b.date + 'T' + b.time === now ? 'Đến giờ' : 'Tiếp theo'}</span>}
               <strong className="text-subtitle">{b.time}</strong>

@@ -57,10 +57,21 @@ export function Arrows({
   })
 }
 
-export function CustomerContact({ booking }: { booking: { customerName?: string; phone: string } }) {
+export function Star() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-current">
+    <path d="m12 2 3.2 6.5 7.2 1.1-5.2 5.1 1.2 7.2L12 18.5l-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1.1z" />
+  </svg>
+}
+
+export function RegularStar() {
+  return <span role="img" aria-label="Khách quen" title="Khách quen"
+    className="ml-1 inline-flex align-[-2px] text-yellow-500"><Star /></span>
+}
+
+export function CustomerContact({ booking }: { booking: { customerName?: string; phone: string; regular?: boolean } }) {
   const name = booking.customerName?.trim() || 'Khách'
   return <p className="min-w-0 break-words text-label sm:text-subtitle">
-    {name} - <a className="whitespace-nowrap text-primary underline underline-offset-2" href={'tel:' + booking.phone}>{booking.phone}</a>
+    {name}{booking.regular && <RegularStar />} - <a className="whitespace-nowrap text-primary underline underline-offset-2" href={'tel:' + booking.phone}>{booking.phone}</a>
   </p>
 }
 

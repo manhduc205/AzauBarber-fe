@@ -288,3 +288,90 @@ test('Lịch hẹn ưu tiên lượt sắp tới, tự đổi khi qua giờ và 
   await page.getByLabel('Ngày hẹn').fill('2026-12-16')
   await expect(times).toHaveText(['08:00', '08:20', '09:00', '09:20'])
 })
+
+for (const width of [390, 1366]) {
+  test('Thống kê khách quen, đánh dấu và bỏ sao trên lịch hẹn ở ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    let failNextSave = true
+    const customer = { phone: '0900000001', customerName: 'Tuấn Anh', regular: false, completed: 7, lastVisit: '2026-11-14' }
+    const other = { phone: '0900000002', regular: false, completed: 1, lastVisit: '2026-12-10' }
+    await page.routeWebSocket('**/api/v1/slots/live', () => {})
+    await page.route('**/api/v1/**', route => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const path = url.pathname.slice('/api/v1'.length)
+      if (path === '/shop') return route.fulfill({ json: {
+        open: '08:00', close: '20:00', interval: 20, capacity: 3, slides: [], work: [], styles: [],
+      } })
+      if (path === '/admin/login') return route.fulfill({ json: { accessToken: 'test' } })
+      if (path === '/admin/push-config') return route.fulfill({ status: 204 })
+      if (path === '/admin/notifications') return route.fulfill({ json: { unreadCount: 0, items: [] } })
+      if (path === '/admin/statistics') return route.fulfill({ json: {
+        revenue: 0, projectedRevenue: 0, confirmed: 0, completed: 0, cancelled: 0, customers: 0, bookings: 0, guests: 0,
+        series: Array.from({ length: 7 }, (_, i) => ({ label: String(i), guests: 0, completedGuests: 0, cancelledGuests: 0, bookings: 0 })),
+      } })
+      if (path === '/admin/customers') {
+        const entries = [customer, other].filter(row => row.phone.includes(url.searchParams.get('phone') || '') &&
+          (url.searchParams.get('regularOnly') !== 'true' || row.regular))
+        return route.fulfill({ json: { entries, total: entries.length, pages: 1, offset: 0 } })
+      }
+      if (path === '/admin/customers/regular') {
+        expect(req.method()).toBe('PUT')
+        expect(req.postDataJSON()).toEqual({ phone: customer.phone })
+        if (failNextSave) {
+          failNextSave = false
+          return route.fulfill({ status: 500, json: { message: 'Không thể lưu khách quen.' } })
+        }
+        customer.regular = url.searchParams.get('value') === 'true'
+        return route.fulfill({ status: 204 })
+      }
+      if (path === '/admin/bookings') return route.fulfill({ json: [customer, other].map((row, i) => ({
+        ...row, id: String(i), date: url.searchParams.get('date'), time: '0' + (8 + i) + ':00',
+        endTime: '0' + (8 + i) + ':20', partySize: 1, services: [], total: 50000, status: 'CONFIRMED',
+      })) })
+      return route.fulfill({ json: [] })
+    })
+    await page.goto('http://127.0.0.1:5492/admin/')
+    await page.getByLabel('Số điện thoại tra cứu').fill('0378808430')
+    await page.getByLabel('Mật khẩu quản trị').fill('test')
+    await page.getByText('Vào trang quản lý').click()
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const openRanking = async () => {
+      if (width < 1024) await button('Danh mục quản lý').click()
+      await button('Thống kê').click()
+      await button('Khách quen').click()
+    }
+    const mark = page.getByRole('checkbox', { name: 'Khách quen ' + customer.phone })
+    const star = page.getByRole('img', { name: 'Khách quen' })
+    await openRanking()
+    const rows = page.locator('tbody tr')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first().getByRole('cell', { name: '7', exact: true })).toBeVisible()
+    await expect(mark).not.toBeChecked()
+    await mark.click()
+    await expect(page.getByRole('alert')).toHaveText('Không thể lưu khách quen.')
+    await expect(mark).not.toBeChecked()
+    await expect(star).toHaveCount(0)
+    await mark.check()
+    await expect(star).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await button('Về lịch hẹn hôm nay').click()
+    await expect(page.getByRole('article').filter({ hasText: 'Tuấn Anh' }).getByRole('img', { name: 'Khách quen' })).toBeVisible()
+    await expect(star).toHaveCount(1)
+    await expect(page.getByRole('link', { name: customer.phone })).toHaveAttribute('href', 'tel:' + customer.phone)
+    await openRanking()
+    await expect(mark).toBeChecked()
+    await page.getByLabel('Tìm theo số điện thoại').fill('0002')
+    await button('Tìm').click()
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toContainText(other.phone)
+    await page.getByLabel('Tìm theo số điện thoại').clear()
+    await button('Đã đánh dấu').click()
+    await expect(rows).toHaveCount(1)
+    await mark.click()
+    await expect(page.getByText('Chưa đánh dấu khách quen nào.')).toBeVisible()
+    await button('Về lịch hẹn hôm nay').click()
+    await expect(page.getByRole('article')).toHaveCount(2)
+    await expect(star).toHaveCount(0)
+  })
+}

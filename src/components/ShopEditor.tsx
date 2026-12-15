@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Panel } from '../Admin'
+import { Star } from './Common'
 import { ApiError } from '../api'
 import { photo, stylePhotos, type Settings } from '../content'
 
@@ -12,12 +13,6 @@ const slideFields = { title: 'Tiêu đề', mobile: 'Tiêu đề trên điện t
 
 function replaceAt<T>(list: T[], index: number, item: T) {
   return list.map((value, i) => i === index ? item : value)
-}
-
-function Star() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-current">
-    <path d="m12 2 3.2 6.5 7.2 1.1-5.2 5.1 1.2 7.2L12 18.5l-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1.1z" />
-  </svg>
 }
 
 function AlbumStrip({ label, photos, change }: { label: string; photos: string[]; change: (photos: string[]) => void }) {
