@@ -200,6 +200,12 @@ function weekRange(date: string) {
   return start + ' – ' + displayDate(day.toISOString().slice(0, 10))
 }
 
+function appointmentGroup(booking: Appointment, now: string) {
+  if (booking.status === 'CANCELLED') return 3
+  if (booking.status === 'COMPLETED') return 2
+  return booking.date + 'T' + booking.time >= now ? 0 : 1
+}
+
 function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: boolean }) {
   const [date, setDate] = useState(shopTime().slice(0, 10))
   const [period, setPeriod] = useState('WEEK')
@@ -216,8 +222,18 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
     if (changed === '*' || stats || date === changed) setRevision(value => value + 1)
   })
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(shopTime()), 30000)
-    return () => window.clearInterval(timer)
+    let timer: number
+    function syncClock() {
+      window.clearTimeout(timer)
+      setNow(shopTime())
+      timer = window.setTimeout(syncClock, 60_000 - Date.now() % 60_000)
+    }
+    syncClock()
+    document.addEventListener('visibilitychange', syncClock)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', syncClock)
+    }
   }, [])
 
   useEffect(() => {
@@ -241,7 +257,15 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
   }
 
   const query = filter.trim().toLocaleLowerCase('vi')
-  const visible = rows.filter(r => (!status || r.status === status) &&
+  const ordered = [...rows].sort((a, b) => {
+    const group = appointmentGroup(a, now)
+    const difference = group - appointmentGroup(b, now)
+    if (difference) return difference
+    // Lịch sắp tới xếp từ gần đến xa, lịch đã qua ưu tiên lượt gần nhất.
+    return group === 0 ? a.time.localeCompare(b.time) : b.time.localeCompare(a.time)
+  })
+  const next = ordered.find(b => appointmentGroup(b, now) === 0)
+  const visible = ordered.filter(r => (!status || r.status === status) &&
     (r.phone.includes(query.replace(/\s/g, '')) || r.customerName?.toLocaleLowerCase('vi').includes(query)))
   const metrics = summary && [
     ['Tổng đơn', summary.bookings], ['Khách đặt lịch', summary.customers], ['Người chưa hủy', summary.guests],
@@ -313,8 +337,11 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
       {visible.map(b => (
         <article key={b.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-line py-5 last:border-0 last:pb-0">
           <div className="flex min-w-0 gap-4">
-            <div className="grid h-fit min-w-16 justify-items-center rounded-md bg-panel px-2 py-3">
-              <strong className="text-subtitle text-primary">{b.time}</strong><span className="text-caption text-muted">{b.endTime}</span>
+            <div className={'grid h-fit min-w-16 justify-items-center rounded-md px-2 py-3 ' +
+              (b === next ? 'bg-primary text-white' : 'bg-panel text-primary')}>
+              {b === next && <span className="text-caption">{b.date + 'T' + b.time === now ? 'Đến giờ' : 'Tiếp theo'}</span>}
+              <strong className="text-subtitle">{b.time}</strong>
+              <span className={b === next ? 'text-caption opacity-80' : 'text-caption text-muted'}>{b.endTime}</span>
             </div>
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">

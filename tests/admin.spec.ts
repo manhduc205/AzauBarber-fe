@@ -244,3 +244,47 @@ test('Kiểu tóc cũ thêm nhiều ảnh, đổi ảnh đại diện và xem al
   await dialog.getByLabel('Đóng ảnh').click()
   await expect(dialog).not.toBeVisible()
 })
+
+test('Lịch hẹn ưu tiên lượt sắp tới, tự đổi khi qua giờ và để lịch hủy cuối danh sách', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-15T08:20:05+07:00') })
+  await page.routeWebSocket('**/api/v1/slots/live', () => {})
+  await page.route('**/api/v1/**', route => {
+    const url = new URL(route.request().url())
+    const path = url.pathname.slice('/api/v1'.length)
+    if (path === '/shop') return route.fulfill({ json: {
+      open: '08:00', close: '20:00', interval: 20, capacity: 3, styles: [], work: [], slides: [],
+    } })
+    if (path === '/admin/login') return route.fulfill({ json: { accessToken: 'test-admin' } })
+    if (path === '/admin/notifications') return route.fulfill({ json: { items: [], unreadCount: 0 } })
+    if (path === '/admin/push-config') return route.fulfill({ status: 204 })
+    if (path === '/admin/bookings') {
+      const date = url.searchParams.get('date')
+      const slots = [
+        ['08:40', '09:00', 'CANCELLED'], ['09:20', '09:40', 'CONFIRMED'], ['08:00', '08:20', 'CONFIRMED'],
+        ['08:20', '08:40', 'CONFIRMED'], ['07:40', '08:00', 'COMPLETED'], ['09:00', '09:20', 'CONFIRMED'],
+      ]
+      return route.fulfill({ json: slots.map(([time, endTime, status], i) => ({
+        id: String(i), date, time, endTime, status, phone: '090000000' + i, partySize: 1, services: [], total: 0,
+      })) })
+    }
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('http://127.0.0.1:5492/admin/')
+  await page.getByLabel('Số điện thoại tra cứu').fill('0378808430')
+  await page.getByLabel('Mật khẩu quản trị').fill('test')
+  await page.getByText('Vào trang quản lý').click()
+  const times = page.locator('article strong.text-subtitle')
+  await expect(times).toHaveText(['08:20', '09:00', '09:20', '08:00', '07:40', '08:40'])
+  await expect(page.locator('article').first()).toContainText('Đến giờ')
+  await page.clock.fastForward(60_000)
+  await expect(times).toHaveText(['09:00', '09:20', '08:20', '08:00', '07:40', '08:40'])
+  await expect(page.locator('article').first()).toContainText('Tiếp theo')
+  await page.getByRole('button', { name: /^Đã đặt/ }).click()
+  await expect(times).toHaveText(['09:00', '09:20', '08:20', '08:00'])
+  await page.getByLabel('Tìm khách').fill('0900000001')
+  await expect(times).toHaveText(['09:20'])
+  await expect(page.locator('article')).not.toContainText('Tiếp theo')
+  await page.getByLabel('Tìm khách').clear()
+  await page.getByLabel('Ngày hẹn').fill('2026-12-16')
+  await expect(times).toHaveText(['08:00', '08:20', '09:00', '09:20'])
+})
