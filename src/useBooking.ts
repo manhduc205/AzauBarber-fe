@@ -25,7 +25,7 @@ export function useBooking() {
 
   const days = week(now.slice(0, 10))
   const day = days.find((d) => d.iso === date) ?? days[0]
-  const chosen = serviceOptions(catalog).filter((s) => ids.includes(s.id))
+  const chosen = catalog.filter((s) => ids.includes(s.id))
   const key = JSON.stringify([day.iso, ids, partySize])
   const [live, setLive] = useState(0)
 
@@ -71,7 +71,7 @@ export function useBooking() {
         if (!active) return
         if (!Array.isArray(list) || !list.length || list.some((s) => !s.id || !s.name || !Number.isFinite(s.price)))
           throw new Error()
-        setCatalog(list)
+        setCatalog(serviceOptions(list))
         setIds([list[0].id])
       })
       .catch(() => {

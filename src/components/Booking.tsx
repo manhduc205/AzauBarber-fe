@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { displayDate, displayTime, money, priceText, ticketPrice } from '../booking'
+import { displayDate, displayTime, priceText, ticketPrice } from '../booking'
 import { photo, reminder, shop } from '../content'
 import { isDemo } from '../api'
 import type { Selection } from '../useBooking'
@@ -13,11 +13,12 @@ function subscribe(callback: () => void) {
 }
 
 function Customer({ b, mobile = false }: { b: Selection; mobile?: boolean }) {
+  const inputClass = 'field placeholder:text-gray-500 ' + (mobile ? 'bg-white' : 'px-2 py-1.5')
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-2 lg:gap-1">
       <input aria-label="Tên khách hàng" type="text" autoComplete="name" maxLength={60}
         placeholder="Tên của bạn (không bắt buộc)"
-        className="w-full rounded-sm border-b border-line bg-transparent px-2 py-1 text-body text-ink placeholder:text-caption placeholder:text-muted focus:border-primary"
+        className={inputClass}
         value={b.customerName} onChange={event => b.setCustomerName(event.target.value)} />
       <input
         aria-label="Số điện thoại giữ chỗ"
@@ -25,7 +26,7 @@ function Customer({ b, mobile = false }: { b: Selection; mobile?: boolean }) {
         inputMode="tel"
         autoComplete="tel"
         maxLength={18}
-        className={'field ' + (mobile ? 'bg-white' : 'px-2 py-1.5')}
+        className={inputClass}
         placeholder="Nhập số điện thoại"
         value={b.phone}
         onChange={(e) => b.changePhone(e.target.value)}
@@ -92,8 +93,8 @@ function Summary({ b, mobile = false }: { b: Selection; mobile?: boolean }) {
       {b.chosen.length === 0 && <span className="text-muted">Chưa chọn dịch vụ nào</span>}
       {b.chosen.map((s) => (
         <div key={s.id} className={'row ' + (mobile ? 'rounded-md border border-line bg-white p-2' : '')}>
-          <span>{s.name}</span>
-          <span className="max-w-[58%] text-right text-caption tabular-nums lg:text-number">{priceText(s.price, s.maxPrice)}</span>
+          <span className="min-w-0 break-words">{s.name}</span>
+          <span className="max-w-[60%] shrink-0 text-right text-caption tabular-nums max-lg:text-primary lg:text-number">{priceText(s.price, s.maxPrice)}</span>
         </div>
       ))}
     </div>
@@ -131,45 +132,39 @@ function Services({ b, wide }: { b: Selection; wide: boolean }) {
             <div
               role="group"
               aria-label="Danh sách dịch vụ"
-              className="service-list grid max-h-[164px] auto-rows-max gap-1 overflow-y-auto lg:max-h-[352px] lg:gap-2"
+              className="service-list grid max-h-[164px] auto-rows-max grid-cols-1 gap-1 overflow-y-auto lg:max-h-[352px] lg:gap-2"
             >
               {b.catalog.map((s) => {
-                const child = b.chosen.some(service => service.id === s.id + ':child')
+                const child = s.id.endsWith(':child')
                 const active = b.chosen.some((service) => service.id === s.id)
                 return (
-                  <div key={s.id}>
                   <button
+                    key={s.id}
                     aria-pressed={active}
                     onClick={() => b.toggle(s.id)}
                     className={
-                      'row w-full rounded-md border p-2 text-left focus-visible:-outline-offset-2 lg:gap-4 lg:p-4 ' +
+                      'row rounded-md border p-2 text-left focus-visible:-outline-offset-2 lg:gap-4 lg:px-4 ' +
+                      (child ? 'ml-4 border-l-2 lg:ml-8 ' : 'w-full lg:py-4 ') +
                       (active ? 'border-primary bg-soft/40' : 'border-line bg-white hover:bg-surface')
                     }
                   >
-                    <span className="flex items-start gap-2">
+                    <span className="flex min-w-0 items-start gap-2">
                       {wide && (
                         <Icon
                           name={active ? 'check_box' : 'check_box_outline_blank'}
                           className={'mt-0.5 text-base ' + (active ? 'text-primary' : 'text-muted')}
                         />
                       )}
-                      <span className="flex flex-col gap-1">
-                        <span className="text-body lg:text-subtitle">{s.name}</span>
-                        {wide && <span className="text-body text-muted">{s.description}</span>}
+                      <span className="flex min-w-0 flex-col gap-1 break-words">
+                        <span className={child ? 'text-caption font-normal text-muted lg:text-body' : 'text-body lg:text-subtitle'}>{s.name}</span>
+                        {wide && !child && <span className="text-body text-muted">{s.description}</span>}
                       </span>
                     </span>
-                    <span className="max-w-[46%] shrink-0 text-right text-caption tabular-nums text-primary lg:text-number">
+                    <span className={'max-w-[60%] shrink-0 text-right tabular-nums text-primary lg:max-w-[46%] ' +
+                      (child ? 'text-tiny lg:text-caption' : 'text-caption lg:text-number')}>
                       {priceText(s.price, s.maxPrice)}
                     </span>
                   </button>
-                  {s.childPrice != null && (
-                    <button className={'row mt-1 w-full rounded-md border px-4 py-2 text-label ' +
-                        (child ? 'border-primary bg-soft text-primary' : 'border-line bg-white text-muted')}
-                      aria-pressed={child} onClick={() => b.toggle(s.id + ':child')}>
-                      <span>{child && '✓ '}{s.name} trẻ em</span><span>{money(s.childPrice)}</span>
-                    </button>
-                  )}
-                  </div>
                 )
               })}
             </div>

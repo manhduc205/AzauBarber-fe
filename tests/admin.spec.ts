@@ -353,6 +353,14 @@ for (const width of [390, 1366]) {
     await expect(mark).not.toBeChecked()
     await expect(star).toHaveCount(0)
     await mark.check()
+    const alignment = await mark.evaluate(input => {
+      const box = input.getBoundingClientRect()
+      const row = input.closest('tr')!.getBoundingClientRect()
+      const header = input.closest('table')!.querySelector('th:last-child')!.getBoundingClientRect()
+      return [box.x + box.width / 2 - header.x - header.width / 2, box.y + box.height / 2 - row.y - row.height / 2]
+    })
+    for (const delta of alignment) expect(Math.abs(delta)).toBeLessThan(1)
+    await page.getByRole('region', { name: 'Xếp hạng khách hàng' }).screenshot({ path: test.info().outputPath('ranking-' + width + '.png') })
     await expect(star).toHaveCount(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await button('Về lịch hẹn hôm nay').click()

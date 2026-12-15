@@ -261,3 +261,42 @@ test('Vuốt lên, quay lại và cuộn từng ảnh trong cả hai thư viện
     await expect(viewer).not.toBeVisible()
   }
 })
+
+test('Ô tên, số điện thoại và các dòng giá dịch vụ đồng nhất trên điện thoại', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Đã chọn 1 dịch vụ' }).click()
+  const list = page.getByRole('group', { name: 'Danh sách dịch vụ' })
+  const adult = list.getByRole('button', { name: /^Cắt Tóc 50/ })
+  const child = list.getByRole('button', { name: /Cắt Tóc trẻ em/ })
+  await expect(child).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    const fields = await page.locator('#booking-section input[autocomplete]').evaluateAll(inputs => inputs.map(el => {
+      const css = getComputedStyle(el)
+      return [el.clientWidth, el.clientHeight, css.border, css.borderRadius, css.backgroundColor, css.padding, css.font]
+    }))
+    expect(fields).toHaveLength(2)
+    expect(fields[0]).toEqual(fields[1])
+    const rows = await list.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+      const name = button.firstElementChild!.firstElementChild!.firstElementChild!
+      const price = button.lastElementChild!
+      return [name.getBoundingClientRect().left, parseFloat(getComputedStyle(name).fontSize), price.getBoundingClientRect().right,
+        parseFloat(getComputedStyle(price).fontSize), getComputedStyle(price).color, button.scrollWidth - button.clientWidth] as const
+    }))
+    expect(rows.slice(2)).toEqual(rows.slice(2).map(() => rows[0]))
+    expect(rows[1][0]).toBeGreaterThan(rows[0][0])
+    expect(rows[1][1]).toBeLessThan(rows[0][1])
+    expect(rows[1][2]).toBe(rows[0][2])
+    expect(rows[1][3]).toBeLessThan(rows[0][3])
+    expect(rows[0].at(-1)).toBe(0)
+  }
+  await child.click()
+  await expect(adult).toHaveAttribute('aria-pressed', 'false')
+  await expect(child).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#services-section')).toContainText('Tổng tiền: 40.000đ')
+  await adult.click()
+  await expect(child).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#services-section')).toContainText('Tổng tiền: 50.000đ')
+})
