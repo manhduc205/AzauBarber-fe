@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import { forgetDevice } from './adminSession'
 import { useBooking } from './useBooking'
 import { Header, Hero } from './components/Header'
@@ -36,15 +37,18 @@ export default function App({ signedIn }: { signedIn: boolean }) {
   }, [admin, account])
 
   if (admin) return (
-    <Suspense fallback={<p role="status" className="page">Đang tải trang quản lý…</p>}>
-      <Admin exit={message => {
-        void forgetDevice()
-        if (!message) history.replaceState(null, '', '/')
-        setAdmin(false)
-        setNotice(message)
-        setAccount(!!message)
-      }} />
-    </Suspense>
+    <>
+      <Suspense fallback={<p role="status" className="page">Đang tải trang quản lý…</p>}>
+        <Admin exit={message => {
+          void forgetDevice()
+          if (!message) history.replaceState(null, '', '/')
+          setAdmin(false)
+          setNotice(message)
+          setAccount(!!message)
+        }} />
+      </Suspense>
+      <Analytics />
+    </>
   )
 
   return <Storefront account={account} open={() => setAccount(true)} notice={notice}
@@ -76,6 +80,7 @@ function Storefront({ account, open, close, manage, notice }: {
       {account && (
         <Account phone={booking.phone} close={close} manage={manage} notice={notice} refresh={booking.refresh} />
       )}
+      <Analytics />
     </>
   )
 }
