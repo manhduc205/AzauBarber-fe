@@ -13,6 +13,7 @@
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.5",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "firebase": "^12.19.0",
     "idb": "7.1.1",
     "react": "^19.2.0",
