@@ -7,9 +7,12 @@ import '@fontsource/be-vietnam-pro/700.css'
 import '@fontsource/be-vietnam-pro/800.css'
 import './styles.css'
 import App from './App'
+import { injectSpeedInsights } from '@vercel/speed-insights'
 
 import { restoreSession } from './adminSession'
 import { loadShop } from './content'
+
+injectSpeedInsights()
 
 const root = createRoot(document.getElementById('root')!)
 async function start() {
