@@ -152,28 +152,27 @@ export function Schedule({ b }: { b: Selection }) {
   const { days, day, chooseDate } = b
   const quick = days.slice(0, 3)
   const more = !quick.some((d) => d.iso === day.iso)
-  const closed = days.filter(d => d.closed)
   const now = shopTime()
-  const partial = days.flatMap(d => d.closed ? [] : d.breaks
-    .filter(b => d.iso + 'T' + b.end > now)
+  const partial = day.closed ? [] : day.breaks
+    .filter(b => day.iso + 'T' + b.end > now)
     .map(b => {
       const period = b.start === shop.open && b.end === '12:00' ? 'buổi sáng'
         : b.start === '12:00' && b.end === '18:00' ? 'buổi chiều'
         : b.start === '18:00' && b.end === shop.close ? 'buổi tối' : ''
-      const when = d === days[0] ? (period ? 'nay' : 'hôm nay') : 'ngày ' + d.short
+      const when = day === days[0] ? (period ? 'nay' : 'hôm nay') : 'ngày ' + day.short
       const hours = b.start + ' – ' + b.end
-      return <p key={d.iso + b.start}>Cho Bách xin nghỉ {period || 'từ ' + hours} {when} nhé.
+      return <p key={day.iso + b.start}>Cho Bách xin nghỉ {period || 'từ ' + hours} {when} nhé.
         {period && <strong> ({hours})</strong>}</p>
-    }))
+    })
   const next = days.find(d => d.iso > day.iso && !d.closed) ?? days.find(d => d !== day && !d.closed)
   return (
     <div id="schedule" className="card">
       <Step n={2} title="Chọn ngày & giờ" />
-      {(closed.length > 0 || partial.length > 0) && <div role="status" className="flex items-start gap-2 rounded-md bg-warning px-3 py-2.5 text-body text-amberink">
+      {(day.closed || partial.length > 0) && <div role="status" className="flex items-start gap-2 rounded-md bg-warning px-3 py-2.5 text-body text-amberink">
         <Icon name="calendar_month" className="mt-0.5 text-base" />
         <div>
-          {closed.length > 0 && <p><strong>Cho Bách xin nghỉ cả ngày {closed.map(d => d.short).join(', ')} nhé.</strong>
-            {closed.length === days.length ? ' Vui lòng quay lại sau để đặt lịch.' : day.closed && ' Vui lòng chọn ngày khác.'}
+          {day.closed && <p><strong>Cho Bách xin nghỉ cả ngày {day.short} nhé.</strong>
+            {next ? ' Vui lòng chọn ngày khác.' : ' Vui lòng quay lại sau để đặt lịch.'}
           </p>}
           {partial}
         </div>
