@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { displayTime } from '../booking'
+import { displayTime, shopTime } from '../booking'
 import { isDemo } from '../api'
 import { photo, shop } from '../content'
 import type { Selection } from '../useBooking'
@@ -153,7 +153,18 @@ export function Schedule({ b }: { b: Selection }) {
   const quick = days.slice(0, 3)
   const more = !quick.some((d) => d.iso === day.iso)
   const closed = days.filter(d => d.closed)
-  const partial = days.filter(d => !d.closed && d.breaks.length)
+  const now = shopTime()
+  const partial = days.flatMap(d => d.closed ? [] : d.breaks
+    .filter(b => d.iso + 'T' + b.end > now)
+    .map(b => {
+      const period = b.start === shop.open && b.end === '12:00' ? 'buổi sáng'
+        : b.start === '12:00' && b.end === '18:00' ? 'buổi chiều'
+        : b.start === '18:00' && b.end === shop.close ? 'buổi tối' : ''
+      const when = d === days[0] ? (period ? 'nay' : 'hôm nay') : 'ngày ' + d.short
+      const hours = b.start + ' – ' + b.end
+      return <p key={d.iso + b.start}>Cho Bách xin nghỉ {period || 'từ ' + hours} {when} nhé.
+        {period && <strong> ({hours})</strong>}</p>
+    }))
   const next = days.find(d => d.iso > day.iso && !d.closed) ?? days.find(d => d !== day && !d.closed)
   return (
     <div id="schedule" className="card">
@@ -161,12 +172,10 @@ export function Schedule({ b }: { b: Selection }) {
       {(closed.length > 0 || partial.length > 0) && <div role="status" className="flex items-start gap-2 rounded-md bg-warning px-3 py-2.5 text-body text-amberink">
         <Icon name="calendar_month" className="mt-0.5 text-base" />
         <div>
-          {closed.length > 0 && <p><strong>Tiệm nghỉ ngày {closed.map(d => d.short).join(', ')}.</strong>
+          {closed.length > 0 && <p><strong>Cho Bách xin nghỉ cả ngày {closed.map(d => d.short).join(', ')} nhé.</strong>
             {closed.length === days.length ? ' Vui lòng quay lại sau để đặt lịch.' : day.closed && ' Vui lòng chọn ngày khác.'}
           </p>}
-          {partial.map(d => <p key={d.iso}>
-            <strong>Ngày {d.short}</strong> tiệm nghỉ {d.breaks.map(b => b.start + ' – ' + b.end).join(', ')}.
-          </p>)}
+          {partial}
         </div>
       </div>}
       <div className="grid grid-cols-[repeat(3,1fr)_auto] gap-1 lg:gap-2">

@@ -71,6 +71,7 @@ export function stylePhotos(style: Style) {
 }
 
 export type Settings = Omit<typeof shop, 'hours'> & {
+  closureOrder?: string[]
   reminder: string
   logo: string; shopImage: string; customerImage: string
   slides: typeof slides; styles: Style[]; work: string[]; workExtras?: Record<string, string[]>

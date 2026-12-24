@@ -46,10 +46,32 @@ function Closures({ settings, update }: { settings: Settings; update: (patch: Pa
   const [period, setPeriod] = useState('all')
   const [from, setFrom] = useState('12:00')
   const [to, setTo] = useState('18:00')
-  const today = shopTime().slice(0, 10)
-  const closedDates = (settings.closedDates ?? []).filter(day => day >= today).sort()
-  const breaks = (settings.breaks ?? []).filter(b => b.date >= today)
+  const [now, setNow] = useState(shopTime)
+  const [editing, setEditing] = useState('')
+  const [page, setPage] = useState(0)
+  useEffect(() => {
+    let timer: number
+    function tick() {
+      clearTimeout(timer)
+      setNow(shopTime())
+      timer = window.setTimeout(tick, 60000 - Date.now() % 60000)
+    }
+    tick()
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', tick) }
+  }, [])
+
+  const today = now.slice(0, 10)
   const { open, close } = settings
+  const order = new Map(settings.closureOrder?.map((key, index) => [key, index]))
+  const rows = [
+    ...(settings.closedDates ?? []).map(date => ({ key: date, date, start: open, end: close, all: true })),
+    ...(settings.breaks ?? []).map(b => ({ ...b, key: b.date + 'T' + b.start, all: false })),
+  ].sort((a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || b.key.localeCompare(a.key))
+  type Row = typeof rows[number]
+  const pages = Math.ceil(rows.length / 10)
+  const current = Math.min(page, Math.max(0, pages - 1))
+  const expired = (row: Row) => row.date + 'T' + row.end <= now
   const options = [
     { id: 'morning', label: 'Buổi sáng', start: open, end: close < '12:00' ? close : '12:00' },
     { id: 'afternoon', label: 'Buổi chiều', start: open > '12:00' ? open : '12:00', end: close < '18:00' ? close : '18:00' },
@@ -60,21 +82,48 @@ function Closures({ settings, update }: { settings: Settings; update: (patch: Pa
   const end = preset?.end ?? to
   const all = period === 'all'
   const invalid = !all && (!start || !end || start < open || end > close || start >= end)
-  const duplicate = closedDates.includes(date)
-  const overlap = breaks.some(b => b.date === date && (all || (b.start < end && b.end > start)))
+  const others = rows.filter(row => row.key !== editing && row.date === date)
+  const duplicate = others.some(row => row.all)
+  const overlap = others.some(row => !row.all && (all || (row.start < end && row.end > start)))
+  const ended = date && date + 'T' + (all ? close : end) <= now
+  const presetFor = (row: Row) => options.find(o => o.start === row.start && o.end === row.end)
+
+  function edit(row: Row) {
+    setEditing(row.key)
+    setDate(row.date)
+    setPeriod(row.all ? 'all' : presetFor(row)?.id ?? 'custom')
+    setFrom(row.start)
+    setTo(row.end)
+    document.getElementById('closure-form')?.scrollIntoView({ block: 'center' })
+  }
+
+  function reset() {
+    setEditing('')
+    setDate('')
+    setPeriod('all')
+  }
+
+  function change(next: Row[]) {
+    update({
+      closedDates: next.filter(r => r.all).map(r => r.date),
+      breaks: next.filter(r => !r.all).map(({ date, start, end }) => ({ date, start, end })),
+      closureOrder: next.map(r => r.key),
+    })
+    reset()
+  }
 
   function add() {
-    if (all) update({ closedDates: [...closedDates, date].sort() })
-    else update({ breaks: [...breaks, { date, start, end }].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)) })
-    setDate('')
+    const row = { key: all ? date : date + 'T' + start, date, start, end, all }
+    change(editing ? rows.map(r => r.key === editing ? row : r) : [row, ...rows])
+    if (!editing) setPage(0)
   }
 
   return <section className="box space-y-4">
     <div>
       <h2 className="text-title text-deep">Lịch nghỉ</h2>
-      <p className="mt-1 text-muted">Tiệm ngừng nhận lịch mới trong giờ nghỉ. Lịch đã đặt được giữ nguyên và có cảnh báo nếu trùng giờ.</p>
+      <p className="mt-1 text-muted">Lịch mới thêm nằm trên cùng. Bạn có thể sửa hoặc xóa trước khi hết giờ nghỉ. Lịch hẹn đã đặt vẫn được giữ nguyên.</p>
     </div>
-    <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto]">
+    <div id="closure-form" className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto]">
       <label>Chọn ngày nghỉ
         <input type="date" min={today} className="field" value={date} onChange={e => setDate(e.target.value)} />
       </label>
@@ -91,24 +140,45 @@ function Closures({ settings, update }: { settings: Settings; update: (patch: Pa
         <label>Từ giờ<input type="time" className="field" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label>Đến giờ<input type="time" className="field" value={to} onChange={e => setTo(e.target.value)} /></label>
       </div>}
-      <button type="button" className="secondary text-primary" disabled={!date || date < today || duplicate || overlap || invalid} onClick={add}>
-        {duplicate ? 'Đã thêm ngày này' : all ? 'Thêm ngày nghỉ' : 'Thêm buổi nghỉ'}
+      <button type="button" className="secondary text-primary" disabled={!date || !!ended || duplicate || overlap || invalid || rows.some(r => r.key === editing && expired(r))} onClick={add}>
+        {editing ? 'Áp dụng' : duplicate ? 'Đã thêm ngày này' : all ? 'Thêm ngày nghỉ' : 'Thêm buổi nghỉ'}
       </button>
     </div>
+    {editing && <button type="button" className="text-label text-primary" onClick={reset}>Hủy chỉnh sửa</button>}
+    {ended && !invalid && <p className="text-error">Khoảng nghỉ này đã kết thúc.</p>}
     {invalid && <p className="text-error">Chọn khoảng nghỉ hợp lệ trong giờ mở cửa.</p>}
     {overlap && <p className="text-amberink">Trùng khoảng nghỉ đã thêm. Gỡ khoảng cũ để thay đổi.</p>}
-    <div className="flex flex-wrap gap-2">
-      {closedDates.map(day => <button key={day} type="button" className="rounded-full bg-soft px-4 py-2 text-label text-primary"
-        aria-label={'Gỡ ngày nghỉ ' + displayDate(day)} onClick={() => update({ closedDates: closedDates.filter(d => d !== day) })}>
-        {displayDate(day)} · Cả ngày　×
-      </button>)}
-      {breaks.map(b => <button key={b.date + b.start} type="button" className="rounded-full bg-soft px-4 py-2 text-label text-primary"
-        aria-label={'Gỡ buổi nghỉ ' + displayDate(b.date) + ' ' + b.start + ' – ' + b.end}
-        onClick={() => update({ breaks: breaks.filter(item => item !== b) })}>
-        {displayDate(b.date)} · {b.start} – {b.end}　×
-      </button>)}
-      {!closedDates.length && !breaks.length && <p className="text-muted">Chưa có ngày nghỉ sắp tới.</p>}
-    </div>
+    {!rows.length ? <p className="text-muted">Chưa có lịch nghỉ.</p> : <table className="w-full table-fixed text-left text-caption sm:text-body" aria-label="Danh sách lịch nghỉ">
+      <thead className="bg-panel text-muted">
+        <tr>
+          <th className="w-[34%] px-1 py-3 sm:px-3">Ngày nghỉ</th>
+          <th>Buổi nghỉ</th>
+          <th className="w-24 text-center sm:w-44">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>{rows.slice(current * 10, current * 10 + 10).map(row => (
+        <tr key={row.key} className="border-b border-line last:border-0">
+          <td className="px-1 py-3 tabular-nums sm:px-3">{displayDate(row.date)}</td>
+          <td className="py-3">
+            <div className="text-caption sm:text-label">{row.all ? 'Cả ngày' : presetFor(row)?.label ?? 'Tùy chỉnh'}</div>
+            {!row.all && <span className="text-tiny text-muted sm:text-caption">{row.start} – {row.end}</span>}
+          </td>
+          <td className="text-center">
+            {expired(row) ? <span className="text-caption text-muted">Đã kết thúc</span> :
+              <div className="flex justify-center sm:gap-2">
+                <button type="button" className="min-h-11 px-2 text-primary sm:px-3" onClick={() => edit(row)}>Sửa</button>
+                <button type="button" className="min-h-11 px-2 text-error sm:px-3"
+                  disabled={!!editing} onClick={() => change(rows.filter(r => r !== row))}>Xóa</button>
+              </div>}
+          </td>
+        </tr>
+      ))}</tbody>
+    </table>}
+    {pages > 1 && <div className="row">
+      <button type="button" className="secondary" disabled={!current} onClick={() => setPage(current - 1)}>Trước</button>
+      <span className="text-caption">Trang {current + 1} / {pages}</span>
+      <button type="button" className="secondary" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>Sau</button>
+    </div>}
   </section>
 }
 
@@ -215,7 +285,9 @@ export default function ShopEditor({ call, run, busy, tab, dirty, setDirty, noti
     })
   }}>
     <fieldset disabled={busy} className="min-w-0 space-y-4">
+      {tab === 3 && <Closures settings={s} update={update} />}
       {tab === 3 && <div className="box grid gap-5 sm:grid-cols-2">
+        <h2 className="text-title text-deep sm:col-span-2">Giờ đặt lịch</h2>
         <label>Mở cửa<input required className="field" type="time" value={s.open} onChange={e => update({ open: e.target.value })} /></label>
         <label>Đóng cửa<input required className="field" type="time" value={s.close} onChange={e => update({ close: e.target.value })} /></label>
         <label>Khoảng cách giữa các giờ (phút)<input required className="field" type="number" min={5} max={240}
@@ -224,7 +296,6 @@ export default function ShopEditor({ call, run, busy, tab, dirty, setDirty, noti
           value={s.capacity || ''} onChange={e => update({ capacity: Number(e.target.value) })} /></label>
         <p className="text-muted sm:col-span-2">Mỗi khung giờ chỉ nhận một nhóm. Áp dụng cho cả tuần. Phiếu đã đặt giữ nguyên giờ hẹn. Thời lượng từng gói được chỉnh ở mục Dịch vụ.</p>
       </div>}
-      {tab === 3 && <Closures settings={s} update={update} />}
       {tab >= 4 && <p className="text-muted">Ảnh JPG hoặc PNG, tối đa 20 MB mỗi ảnh và 100 megapixel. Bấm lưu để hiển thị trên trang chủ.</p>}
       {tab === 4 && <>
         {s.styles.map((item, i) => {

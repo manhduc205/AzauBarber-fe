@@ -13,7 +13,7 @@ import NotificationBell from './components/NotificationBell'
 import { logoutPath } from './adminPush'
 import './admin.css'
 
-const tabs = ['Lịch hẹn', 'Thống kê', 'Dịch vụ', 'Giờ đặt lịch', 'Kiểu tóc', 'Dấu ấn Barber', 'Banner', 'Cửa hàng', 'Đổi mật khẩu', 'Nhật ký & chặn số']
+const tabs = ['Lịch hẹn', 'Thống kê', 'Dịch vụ', 'Quản lý lịch', 'Kiểu tóc', 'Dấu ấn Barber', 'Banner', 'Cửa hàng', 'Đổi mật khẩu', 'Nhật ký & chặn số']
 const groups: Record<number, string> = { 0: 'Vận hành', 4: 'Trang chủ', 8: 'Tài khoản' }
 const paths = [
   'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M8 15h3m3 0h2',

@@ -170,10 +170,10 @@ for (const width of [390, 1366]) {
     await page.goto('http://127.0.0.1:5492')
     const schedule = page.locator('#schedule')
     const tomorrow = schedule.getByRole('button', { name: /Ngày mai/ })
-    await expect(schedule).toContainText('Tiệm nghỉ ngày 24/12, 26/12, 28/12.')
+    await expect(schedule).toContainText('Cho Bách xin nghỉ cả ngày 24/12, 26/12, 28/12 nhé.')
     await expect(schedule.locator('.quick-date').first()).toBeDisabled()
     await expect(tomorrow).toHaveAttribute('aria-pressed', 'true')
-    await expect(schedule).toContainText('Ngày 25/12 tiệm nghỉ 12:00 – 18:00')
+    await expect(schedule).toContainText('Cho Bách xin nghỉ buổi chiều ngày 25/12 nhé. (12:00 – 18:00)')
     await expect(schedule.getByRole('button', { name: '14h00' })).toBeDisabled()
     await schedule.getByLabel('Mở lịch chọn ngày khác').click()
     await expect(schedule.getByRole('button', { name: /Nghỉ.*28\/12/ })).toBeDisabled()
@@ -192,9 +192,8 @@ for (const width of [390, 1366]) {
     closedDates = []
     breaks.length = 0
     notify!()
-    await expect(schedule.getByText(/tiệm nghỉ 12:00/)).toHaveCount(0)
     await expect(schedule.getByRole('button', { name: '10h00' })).toBeEnabled()
-    await expect(schedule.getByText(/Tiệm nghỉ ngày/)).toHaveCount(0)
+    await expect(schedule.getByText(/Cho Bách xin nghỉ/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'CHỐT GIỜ CẮT' })).toBeEnabled()
   })
 }

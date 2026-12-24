@@ -101,7 +101,7 @@ test('Quản trị cập nhật giờ, trang khách dùng cấu hình đã lưu'
   await expect(columns).toHaveCount(12)
   await page.getByLabel('Chọn ngày trong kỳ').fill('2027-12-14')
   await expect(chart.locator('xpath=ancestor::section').locator('strong')).toHaveText('T12')
-  await button('Giờ đặt lịch').click()
+  await button('Quản lý lịch').click()
   await page.getByLabel(/Khoảng cách/).fill('30')
   const date = page.getByLabel('Chọn ngày nghỉ')
   await date.fill('2030-01-02')
@@ -110,17 +110,23 @@ test('Quản trị cập nhật giờ, trang khách dùng cấu hình đã lưu'
   await expect(button('Đã thêm ngày này')).toBeDisabled()
   await date.fill('2030-01-03')
   await button('Thêm ngày nghỉ').click()
-  await button('Gỡ ngày nghỉ 03/01/2030').click()
+  const history = page.getByRole('table', { name: 'Danh sách lịch nghỉ' })
+  await history.getByRole('row').filter({ hasText: '03/01/2030' }).getByText('Xóa').click()
   await date.fill('2030-01-03')
   await page.getByLabel('Buổi nghỉ').selectOption('afternoon')
   await button('Thêm buổi nghỉ').click()
-  await expect(button('Gỡ buổi nghỉ 03/01/2030 12:00 – 18:00')).toBeVisible()
+  const newest = history.locator('tbody tr').first()
+  await expect(newest).toContainText('12:00 – 18:00')
+  await newest.getByText('Sửa').click()
+  await date.fill('2030-01-01')
+  await button('Áp dụng').click()
+  await expect(newest).toContainText('01/01/2030')
   await button('Lưu thay đổi').click()
   await expect(page.getByText('Đã lưu thay đổi')).toBeVisible()
   expect(restores).toBe(2)
   expect(settings.interval).toBe(30)
   expect(settings).toMatchObject({ closedDates: ['2030-01-02'], breaks: [
-    { date: '2030-01-03', start: '12:00', end: '18:00' },
+    { date: '2030-01-01', start: '12:00', end: '18:00' },
   ] })
   await button('Về lịch hẹn hôm nay').click()
   await expect(page.getByLabel('Tìm khách')).toBeVisible()
@@ -400,3 +406,46 @@ for (const width of [390, 1366]) {
     await expect(star).toHaveCount(0)
   })
 }
+
+test('Lịch nghỉ trên điện thoại khóa đúng giờ kết thúc và phân trang lịch sử', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.clock.install({ time: new Date('2026-12-24T11:59:30+07:00') })
+  const settings = {
+    open: '08:00', close: '20:00', interval: 20, capacity: 3, styles: [], work: [], slides: [],
+    closedDates: Array.from({ length: 10 }, (_, i) => '2026-12-' + (10 + i)),
+    breaks: [
+      { date: '2026-12-24', start: '08:00', end: '12:00' },
+      { date: '2026-12-24', start: '12:00', end: '18:00' },
+    ],
+  }
+  await page.routeWebSocket('**/api/v1/slots/live', () => {})
+  await page.route('**/api/v1/**', r => {
+    const path = new URL(r.request().url()).pathname.slice('/api/v1'.length)
+    if (path === '/shop') return r.fulfill({ json: settings })
+    if (path === '/admin/login') return r.fulfill({ json: { accessToken: 'test' } })
+    if (path === '/admin/shop') return r.fulfill({ json: { revision: 1, settings } })
+    if (path === '/admin/notifications') return r.fulfill({ json: { items: [], unreadCount: 0 } })
+    if (path === '/admin/push-config') return r.fulfill({ status: 204 })
+    return r.fulfill({ json: [] })
+  })
+  await page.goto('http://127.0.0.1:5492/admin/')
+  await page.getByLabel('Số điện thoại tra cứu').fill('0378808430')
+  await page.getByLabel('Mật khẩu quản trị').fill('test')
+  await page.getByText('Vào trang quản lý').click()
+  await page.getByLabel('Danh mục quản lý').click()
+  await page.getByRole('button', { name: 'Quản lý lịch' }).click()
+  const table = page.getByRole('table')
+  const morning = table.getByRole('row').filter({ hasText: 'Buổi sáng' })
+  const afternoon = table.getByRole('row').filter({ hasText: 'Buổi chiều' })
+  await expect(morning.getByText('Xóa')).toBeVisible()
+  await page.clock.fastForward(30_000)
+  await expect(morning.getByRole('button')).toHaveCount(0)
+  await page.clock.fastForward(4 * 3600000)
+  await expect(afternoon.getByText('Sửa')).toBeEnabled()
+  await page.clock.fastForward(2 * 3600000)
+  await expect(afternoon.getByRole('button')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sau', exact: true }).click()
+  await expect(table.locator('tbody tr')).toHaveCount(2)
+  await expect(table.getByRole('button')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
