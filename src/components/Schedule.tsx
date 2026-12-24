@@ -152,22 +152,36 @@ export function Schedule({ b }: { b: Selection }) {
   const { days, day, chooseDate } = b
   const quick = days.slice(0, 3)
   const more = !quick.some((d) => d.iso === day.iso)
-  const next = days[(days.indexOf(day) + 1) % days.length]
+  const closed = days.filter(d => d.closed)
+  const partial = days.filter(d => !d.closed && d.breaks.length)
+  const next = days.find(d => d.iso > day.iso && !d.closed) ?? days.find(d => d !== day && !d.closed)
   return (
     <div id="schedule" className="card">
       <Step n={2} title="Chọn ngày & giờ" />
+      {(closed.length > 0 || partial.length > 0) && <div role="status" className="flex items-start gap-2 rounded-md bg-warning px-3 py-2.5 text-body text-amberink">
+        <Icon name="calendar_month" className="mt-0.5 text-base" />
+        <div>
+          {closed.length > 0 && <p><strong>Tiệm nghỉ ngày {closed.map(d => d.short).join(', ')}.</strong>
+            {closed.length === days.length ? ' Vui lòng quay lại sau để đặt lịch.' : day.closed && ' Vui lòng chọn ngày khác.'}
+          </p>}
+          {partial.map(d => <p key={d.iso}>
+            <strong>Ngày {d.short}</strong> tiệm nghỉ {d.breaks.map(b => b.start + ' – ' + b.end).join(', ')}.
+          </p>)}
+        </div>
+      </div>}
       <div className="grid grid-cols-[repeat(3,1fr)_auto] gap-1 lg:gap-2">
         {quick.map((d) => (
           <button
             key={d.iso}
+            disabled={d.closed}
             aria-pressed={day.iso === d.iso}
             onClick={() => chooseDate(d.iso)}
             className={
               'quick-date px-1 py-2 text-caption lg:px-2 lg:py-2.5 lg:text-label ' +
-              (day.iso === d.iso ? 'selected rounded-full' : 'rounded-md bg-surface hover:bg-hover')
+              (d.closed ? 'rounded-md bg-slate-200 text-slate-500' : day.iso === d.iso ? 'selected rounded-full' : 'rounded-md bg-surface hover:bg-hover')
             }
           >
-            {d.label}
+            {d.closed ? 'Nghỉ' : d.label}
             <small
               className={
                 'block text-tiny tabular-nums lg:text-caption ' + (day.iso === d.iso ? 'opacity-90' : 'text-muted')
@@ -198,14 +212,15 @@ export function Schedule({ b }: { b: Selection }) {
             {days.map((d) => (
               <button
                 key={d.iso}
+                disabled={d.closed}
                 aria-pressed={day.iso === d.iso}
                 onClick={() => chooseDate(d.iso)}
                 className={
                   'rounded-md border p-1 text-tiny lg:p-2 lg:text-caption ' +
-                  (day.iso === d.iso ? 'selected' : 'border-line bg-panel hover:bg-surface')
+                  (d.closed ? 'border-transparent bg-slate-200 text-slate-500' : day.iso === d.iso ? 'selected' : 'border-line bg-panel hover:bg-surface')
                 }
               >
-                {d.code}
+                {d.closed ? 'Nghỉ' : d.code}
                 <span className="block tabular-nums">{d.short}</span>
               </button>
             ))}
@@ -224,8 +239,8 @@ export function Schedule({ b }: { b: Selection }) {
           </span>
         )}
       </div>
-      <Times b={b} />
-      <button
+      {!day.closed && <Times b={b} />}
+      {next && <button
         className="flex items-center gap-1 rounded-md bg-white p-1 text-left text-caption text-primary hover:bg-surface lg:gap-2 lg:border lg:border-line lg:p-2 lg:text-body"
         onClick={() => chooseDate(next.iso)}
       >
@@ -235,7 +250,7 @@ export function Schedule({ b }: { b: Selection }) {
         {day === days[0] && isDemo
           ? 'Ngày mai còn nhiều khung giờ trống. Click để xem ngay nhé!'
           : 'Xem khung giờ ngày ' + next.short + ' (' + next.weekday + ')'}
-      </button>
+      </button>}
     </div>
   )
 }

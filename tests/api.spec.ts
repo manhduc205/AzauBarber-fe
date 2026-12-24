@@ -153,3 +153,48 @@ test('Thông báo WebSocket khóa và mở lại khung giờ trong trang đang x
   notify!()
   await expect(slot).toBeEnabled()
 })
+
+for (const width of [390, 1366]) {
+  test('Ngày nghỉ cập nhật khi khách đang chọn giờ ở ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.clock.setFixedTime(new Date('2026-12-24T09:00:00+07:00'))
+    const breaks = [{ date: '2026-12-25', start: '12:00', end: '18:00' }]
+    let closedDates = ['2026-12-24', '2026-12-26', '2026-12-28']
+    let notify: () => void
+    await page.routeWebSocket('**/api/v1/slots/live', socket => {
+      notify = () => socket.send('settings')
+    })
+    await page.route('**/api/v1/shop', r => r.fulfill({ json: { ...shop, closedDates, breaks } }))
+    await page.route('**/api/v1/services', r => r.fulfill({ json: [{ id: 'cut', name: 'Cắt Tóc', price: 50000 }] }))
+    await page.route('**/api/v1/slots?*', r => r.fulfill({ json: [{ time: '10:00', available: true }] }))
+    await page.goto('http://127.0.0.1:5492')
+    const schedule = page.locator('#schedule')
+    const tomorrow = schedule.getByRole('button', { name: /Ngày mai/ })
+    await expect(schedule).toContainText('Tiệm nghỉ ngày 24/12, 26/12, 28/12.')
+    await expect(schedule.locator('.quick-date').first()).toBeDisabled()
+    await expect(tomorrow).toHaveAttribute('aria-pressed', 'true')
+    await expect(schedule).toContainText('Ngày 25/12 tiệm nghỉ 12:00 – 18:00')
+    await expect(schedule.getByRole('button', { name: '14h00' })).toBeDisabled()
+    await schedule.getByLabel('Mở lịch chọn ngày khác').click()
+    await expect(schedule.getByRole('button', { name: /Nghỉ.*28\/12/ })).toBeDisabled()
+    await schedule.getByLabel('Đóng lịch').click()
+    await schedule.getByRole('button', { name: '10h00' }).click()
+    await expect.poll(() => typeof notify).toBe('function')
+    closedDates.push('2026-12-25')
+    notify!()
+    await expect(page.getByRole('button', { name: 'TIỆM NGHỈ' })).toBeDisabled()
+    await expect(schedule.locator('.rail')).toHaveCount(0)
+    await expect(schedule.getByRole('button', { name: /Xem khung giờ ngày 27\/12/ })).toBeVisible()
+    closedDates = Array.from({ length: 7 }, (_, i) => '2026-12-' + (24 + i))
+    notify!()
+    await expect(schedule).toContainText('Vui lòng quay lại sau')
+    await expect(schedule.getByText(/Xem khung giờ/)).toHaveCount(0)
+    closedDates = []
+    breaks.length = 0
+    notify!()
+    await expect(schedule.getByText(/tiệm nghỉ 12:00/)).toHaveCount(0)
+    await expect(schedule.getByRole('button', { name: '10h00' })).toBeEnabled()
+    await expect(schedule.getByText(/Tiệm nghỉ ngày/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'CHỐT GIỜ CẮT' })).toBeEnabled()
+  })
+}

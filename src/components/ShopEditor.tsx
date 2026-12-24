@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Panel } from '../Admin'
+import { displayDate, shopTime } from '../booking'
 import { Star } from './Common'
 import { ApiError } from '../api'
 import { photo, stylePhotos, type Settings } from '../content'
@@ -38,6 +39,77 @@ function AlbumStrip({ label, photos, change }: { label: string; photos: string[]
       </div>
     })}
   </div>
+}
+
+function Closures({ settings, update }: { settings: Settings; update: (patch: Partial<Settings>) => void }) {
+  const [date, setDate] = useState('')
+  const [period, setPeriod] = useState('all')
+  const [from, setFrom] = useState('12:00')
+  const [to, setTo] = useState('18:00')
+  const today = shopTime().slice(0, 10)
+  const closedDates = (settings.closedDates ?? []).filter(day => day >= today).sort()
+  const breaks = (settings.breaks ?? []).filter(b => b.date >= today)
+  const { open, close } = settings
+  const options = [
+    { id: 'morning', label: 'Buổi sáng', start: open, end: close < '12:00' ? close : '12:00' },
+    { id: 'afternoon', label: 'Buổi chiều', start: open > '12:00' ? open : '12:00', end: close < '18:00' ? close : '18:00' },
+    { id: 'evening', label: 'Buổi tối', start: open > '18:00' ? open : '18:00', end: close },
+  ]
+  const preset = options.find(o => o.id === period)
+  const start = preset?.start ?? from
+  const end = preset?.end ?? to
+  const all = period === 'all'
+  const invalid = !all && (!start || !end || start < open || end > close || start >= end)
+  const duplicate = closedDates.includes(date)
+  const overlap = breaks.some(b => b.date === date && (all || (b.start < end && b.end > start)))
+
+  function add() {
+    if (all) update({ closedDates: [...closedDates, date].sort() })
+    else update({ breaks: [...breaks, { date, start, end }].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)) })
+    setDate('')
+  }
+
+  return <section className="box space-y-4">
+    <div>
+      <h2 className="text-title text-deep">Lịch nghỉ</h2>
+      <p className="mt-1 text-muted">Tiệm ngừng nhận lịch mới trong giờ nghỉ. Lịch đã đặt được giữ nguyên và có cảnh báo nếu trùng giờ.</p>
+    </div>
+    <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto]">
+      <label>Chọn ngày nghỉ
+        <input type="date" min={today} className="field" value={date} onChange={e => setDate(e.target.value)} />
+      </label>
+      <label>Buổi nghỉ
+        <select className="field" value={period} onChange={e => setPeriod(e.target.value)}>
+          <option value="all">Cả ngày</option>
+          {options.map(o => <option key={o.id} value={o.id} disabled={o.start >= o.end}>
+            {o.label}{o.start < o.end && ' · ' + o.start + ' – ' + o.end}
+          </option>)}
+          <option value="custom">Tùy chỉnh</option>
+        </select>
+      </label>
+      {period === 'custom' && <div className="grid grid-cols-2 gap-3 sm:col-span-2 lg:row-start-2">
+        <label>Từ giờ<input type="time" className="field" value={from} onChange={e => setFrom(e.target.value)} /></label>
+        <label>Đến giờ<input type="time" className="field" value={to} onChange={e => setTo(e.target.value)} /></label>
+      </div>}
+      <button type="button" className="secondary text-primary" disabled={!date || date < today || duplicate || overlap || invalid} onClick={add}>
+        {duplicate ? 'Đã thêm ngày này' : all ? 'Thêm ngày nghỉ' : 'Thêm buổi nghỉ'}
+      </button>
+    </div>
+    {invalid && <p className="text-error">Chọn khoảng nghỉ hợp lệ trong giờ mở cửa.</p>}
+    {overlap && <p className="text-amberink">Trùng khoảng nghỉ đã thêm. Gỡ khoảng cũ để thay đổi.</p>}
+    <div className="flex flex-wrap gap-2">
+      {closedDates.map(day => <button key={day} type="button" className="rounded-full bg-soft px-4 py-2 text-label text-primary"
+        aria-label={'Gỡ ngày nghỉ ' + displayDate(day)} onClick={() => update({ closedDates: closedDates.filter(d => d !== day) })}>
+        {displayDate(day)} · Cả ngày　×
+      </button>)}
+      {breaks.map(b => <button key={b.date + b.start} type="button" className="rounded-full bg-soft px-4 py-2 text-label text-primary"
+        aria-label={'Gỡ buổi nghỉ ' + displayDate(b.date) + ' ' + b.start + ' – ' + b.end}
+        onClick={() => update({ breaks: breaks.filter(item => item !== b) })}>
+        {displayDate(b.date)} · {b.start} – {b.end}　×
+      </button>)}
+      {!closedDates.length && !breaks.length && <p className="text-muted">Chưa có ngày nghỉ sắp tới.</p>}
+    </div>
+  </section>
 }
 
 type EditorProps = Panel & { tab: number; dirty: boolean; setDirty: (value: boolean) => void }
@@ -152,6 +224,7 @@ export default function ShopEditor({ call, run, busy, tab, dirty, setDirty, noti
           value={s.capacity || ''} onChange={e => update({ capacity: Number(e.target.value) })} /></label>
         <p className="text-muted sm:col-span-2">Mỗi khung giờ chỉ nhận một nhóm. Áp dụng cho cả tuần. Phiếu đã đặt giữ nguyên giờ hẹn. Thời lượng từng gói được chỉnh ở mục Dịch vụ.</p>
       </div>}
+      {tab === 3 && <Closures settings={s} update={update} />}
       {tab >= 4 && <p className="text-muted">Ảnh JPG hoặc PNG, tối đa 20 MB mỗi ảnh và 100 megapixel. Bấm lưu để hiển thị trên trang chủ.</p>}
       {tab === 4 && <>
         {s.styles.map((item, i) => {

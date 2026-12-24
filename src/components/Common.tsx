@@ -68,11 +68,20 @@ export function RegularStar() {
     className="ml-1 inline-flex align-[-2px] text-yellow-500"><Star /></span>
 }
 
-export function CustomerContact({ booking }: { booking: { customerName?: string; phone: string; regular?: boolean } }) {
+export function CustomerContact({ booking }: { booking: { customerName?: string; phone: string; regular?: boolean; closureConflict?: boolean } }) {
   const name = booking.customerName?.trim() || 'Khách'
-  return <p className="min-w-0 break-words text-label sm:text-subtitle">
-    {name}{booking.regular && <RegularStar />} - <a className="whitespace-nowrap text-primary underline underline-offset-2" href={'tel:' + booking.phone}>{booking.phone}</a>
-  </p>
+  return <>
+    <p className="min-w-0 break-words text-label sm:text-subtitle">
+      {name}{booking.regular && <RegularStar />} - <a className="whitespace-nowrap text-primary underline underline-offset-2" href={'tel:' + booking.phone}>{booking.phone}</a>
+    </p>
+    {booking.closureConflict && <span className="inline-flex items-center gap-1.5 rounded-md bg-warning px-2 py-1 text-caption text-amberink">
+      <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden="true">
+        <path d="M12 2 23 22H1Z" fill="#facc15" stroke="#b45309" strokeLinejoin="round" />
+        <path d="M12 9v5m0 3v.5" stroke="#713f12" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+      Trùng giờ nghỉ
+    </span>}
+  </>
 }
 
 export function Modal({

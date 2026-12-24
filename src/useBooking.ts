@@ -4,12 +4,24 @@ import { useSlotUpdates } from './useSlotUpdates'
 import { api, ApiError, errorText } from './api'
 import { phoneNumber, shopTime, startTimes, sum, serviceOptions, maxTotal, priceText, week, type Booking, type Service, type Slot } from './booking'
 
+function bookingDays(today: string) {
+  return week(today).map(day => {
+    const breaks = shop.breaks.filter(b => b.date === day.iso).sort((a, b) => a.start.localeCompare(b.start))
+    let firstOpen = shop.open
+    for (const b of breaks) {
+      if (b.start <= firstOpen && b.end > firstOpen) firstOpen = b.end
+    }
+    return { ...day, breaks, closed: shop.closedDates.includes(day.iso) || firstOpen >= shop.close }
+  })
+}
+
 export function useBooking() {
   const [now, setNow] = useState(shopTime)
   const [customerName, setCustomerName] = useState('')
   const [phone, setPhone] = useState('')
   const [partySize, setPartySize] = useState(1)
-  const [date, setDate] = useState('')
+  const days = bookingDays(now.slice(0, 10))
+  const [date, setDate] = useState(() => days.find(d => !d.closed)?.iso ?? '')
   const [requested, setRequested] = useState('')
   const [catalog, setCatalog] = useState<Service[]>([])
   const [ids, setIds] = useState<string[]>([])
@@ -23,19 +35,18 @@ export function useBooking() {
   const [showReceipt, setShowReceipt] = useState(false)
   const attempt = useRef({ payload: '', key: '' })
 
-  const days = week(now.slice(0, 10))
   const day = days.find((d) => d.iso === date) ?? days[0]
   const chosen = catalog.filter((s) => ids.includes(s.id))
-  const key = JSON.stringify([day.iso, ids, partySize])
+  const key = JSON.stringify([day.iso, ids, partySize, day.breaks])
   const [live, setLive] = useState(0)
 
   useSlotUpdates(changed => {
-    if (changed === 'settings') {
+    if (changed === 'settings' || changed === '*') {
       void loadShop().then(() => {
         setPartySize(size => Math.min(size, shop.capacity))
         setLive(n => n + 1)
       }).catch(() => setLive(n => n + 1))
-    } else if (changed === day.iso || changed === '*') {
+    } else if (changed === day.iso) {
       setLive(n => n + 1)
     }
   })
@@ -83,6 +94,11 @@ export function useBooking() {
   }, [retry])
 
   useEffect(() => {
+    if (day.closed) {
+      setSchedule(undefined)
+      setRequested('')
+      return
+    }
     if (!ids.length) return
     let active = true
     api
@@ -101,9 +117,9 @@ export function useBooking() {
     return () => {
       active = false
     }
-  }, [key, day.iso, ids, partySize, revision, live])
+  }, [key, day.iso, day.closed, ids, partySize, revision, live])
 
-  const loaded = schedule?.key === key
+  const loaded = !day.closed && schedule?.key === key
   const openTimes = new Set(loaded ? schedule.slots.filter((s) => s.available).map((s) => s.time) : [])
   const slots = loaded
     ? startTimes.map((time) => ({
@@ -122,7 +138,7 @@ export function useBooking() {
   const reloadSlots = () => setRevision((n) => n + 1)
 
   async function submit() {
-    if (busy) return
+    if (busy || day.closed) return
     const number = phoneNumber(phone)
     if (!number) {
       const input = document.querySelector<HTMLInputElement>('#booking-section input[type="tel"]')
@@ -168,6 +184,7 @@ export function useBooking() {
       setRetry(n => n + 1)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
+        await loadShop().catch(() => {})
         reloadSlots()
         setRequested(time)
         attempt.current.payload = ''

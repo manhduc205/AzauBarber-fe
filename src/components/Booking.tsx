@@ -195,10 +195,10 @@ function Confirm({ b }: { b: Selection }) {
       )}
       <button
         onClick={b.submit}
-        disabled={b.busy}
+        disabled={b.busy || b.day.closed}
         className="shrink-0 rounded-full bg-soft px-6 py-2.5 text-label text-deep hover:opacity-90 disabled:opacity-60 lg:w-full lg:bg-primary lg:py-3.5 lg:text-white"
       >
-        {b.busy ? 'ĐANG LƯU…' : 'CHỐT GIỜ CẮT'}
+        {b.busy ? 'ĐANG LƯU…' : b.day.closed ? 'TIỆM NGHỈ' : 'CHỐT GIỜ CẮT'}
       </button>
     </>
   )

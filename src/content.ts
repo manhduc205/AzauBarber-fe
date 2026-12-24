@@ -2,8 +2,12 @@ import { base, request, isDemo } from './api'
 import { configureTimes, openingHours } from './booking'
 
 export const shop = {
+  open: '08:00',
+  close: '20:00',
   interval: 20,
   capacity: 50,
+  closedDates: [] as string[],
+  breaks: [] as { date: string; start: string; end: string }[],
   name: 'Anh Zậu Barber Shop',
   address: 'Xóm 1, thôn/1 Thạch Thán, Quốc Oai, Hà Nội',
   phone: '0378808430',
@@ -67,7 +71,7 @@ export function stylePhotos(style: Style) {
 }
 
 export type Settings = Omit<typeof shop, 'hours'> & {
-  open: string; close: string; reminder: string
+  reminder: string
   logo: string; shopImage: string; customerImage: string
   slides: typeof slides; styles: Style[]; work: string[]; workExtras?: Record<string, string[]>
 }
@@ -77,7 +81,7 @@ export async function loadShop() {
   if (isDemo) return
   const data = await request<Settings>('/shop')
   configureTimes(data.open, data.close, data.interval)
-  Object.assign(shop, data, { hours: data.open + ' – ' + data.close })
+  Object.assign(shop, data, { closedDates: data.closedDates ?? [], breaks: data.breaks ?? [], hours: data.open + ' – ' + data.close })
   Object.assign(pictures, { logo: data.logo, shop: data.shopImage, customer: data.customerImage })
   reminder = data.reminder
   const format = (s: string) => s.replaceAll('{interval}', String(data.interval))

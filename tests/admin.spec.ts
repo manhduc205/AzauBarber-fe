@@ -103,10 +103,25 @@ test('Quản trị cập nhật giờ, trang khách dùng cấu hình đã lưu'
   await expect(chart.locator('xpath=ancestor::section').locator('strong')).toHaveText('T12')
   await button('Giờ đặt lịch').click()
   await page.getByLabel(/Khoảng cách/).fill('30')
+  const date = page.getByLabel('Chọn ngày nghỉ')
+  await date.fill('2030-01-02')
+  await button('Thêm ngày nghỉ').click()
+  await date.fill('2030-01-02')
+  await expect(button('Đã thêm ngày này')).toBeDisabled()
+  await date.fill('2030-01-03')
+  await button('Thêm ngày nghỉ').click()
+  await button('Gỡ ngày nghỉ 03/01/2030').click()
+  await date.fill('2030-01-03')
+  await page.getByLabel('Buổi nghỉ').selectOption('afternoon')
+  await button('Thêm buổi nghỉ').click()
+  await expect(button('Gỡ buổi nghỉ 03/01/2030 12:00 – 18:00')).toBeVisible()
   await button('Lưu thay đổi').click()
   await expect(page.getByText('Đã lưu thay đổi')).toBeVisible()
   expect(restores).toBe(2)
   expect(settings.interval).toBe(30)
+  expect(settings).toMatchObject({ closedDates: ['2030-01-02'], breaks: [
+    { date: '2030-01-03', start: '12:00', end: '18:00' },
+  ] })
   await button('Về lịch hẹn hôm nay').click()
   await expect(page.getByLabel('Tìm khách')).toBeVisible()
   await page.goto(url)
@@ -264,7 +279,7 @@ test('Lịch hẹn ưu tiên lượt sắp tới, tự đổi khi qua giờ và 
         ['08:20', '08:40', 'CONFIRMED'], ['07:40', '08:00', 'COMPLETED'], ['09:00', '09:20', 'CONFIRMED'],
       ]
       return route.fulfill({ json: slots.map(([time, endTime, status], i) => ({
-        id: String(i), date, time, endTime, status, phone: '090000000' + i, partySize: 1, services: [], total: 0,
+        id: String(i), date, time, endTime, status, closureConflict: i === 3, phone: '090000000' + i, partySize: 1, services: [], total: 0,
       })) })
     }
     return route.fulfill({ json: [] })
@@ -276,6 +291,8 @@ test('Lịch hẹn ưu tiên lượt sắp tới, tự đổi khi qua giờ và 
   const times = page.locator('article strong.text-subtitle')
   await expect(times).toHaveText(['08:20', '09:00', '09:20', '08:00', '07:40', '08:40'])
   await expect(page.locator('article').first()).toContainText('Đến giờ')
+  await expect(page.getByText('Trùng giờ nghỉ')).toHaveCount(1)
+  await expect(page.locator('article').first().getByText('Trùng giờ nghỉ')).toBeVisible()
   await page.clock.fastForward(60_000)
   await expect(times).toHaveText(['09:00', '09:20', '08:20', '08:00', '07:40', '08:40'])
   await expect(page.locator('article').first()).toContainText('Tiếp theo')

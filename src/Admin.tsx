@@ -221,8 +221,8 @@ function Calendar({ stats, call, run, busy, refresh, notice }: Panel & { stats: 
   const [now, setNow] = useState(shopTime)
   useSlotUpdates(changed => {
     if (changed !== '*' && changed !== 'settings') window.dispatchEvent(new Event('booking-change'))
-    if (busy || selected || changed === 'settings') return
-    if (changed === '*' || stats || date === changed) setRevision(value => value + 1)
+    if (busy || selected) return
+    if (changed === '*' || changed === 'settings' || stats || date === changed) setRevision(value => value + 1)
   })
   useEffect(() => {
     let timer: number
